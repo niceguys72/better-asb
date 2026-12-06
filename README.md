@@ -11,6 +11,99 @@
 
 </div>
 
+# better-asb
+
+**better-asb** is a fork of [asbplayer](https://github.com/asbplayer/asbplayer) that loads Japanese subtitles from [Jimaku](https://jimaku.cc) by itself. In the original extension, getting Jimaku subtitles onto an episode takes about eight steps: open the extension, open the side panel, load subtitles, search online, enter the API key, fix the search term, pick a file and confirm. In better-asb you set it up once, and after that subtitles load on their own when an episode starts. All of asbplayer's other features work as before.
+
+## What's different from asbplayer
+
+- **Automatic loading.** When an episode starts, better-asb works out the show, season and episode from the page, finds the matching subtitle file on Jimaku and loads it. A short "Jimaku: <file name>" message appears on the video.
+- **It remembers your choices.** The first time you pick a show and a subtitle file, better-asb remembers both. Later episodes use the same Jimaku entry and the same release (for example, the same subtitle group's files) without searching.
+- **One shortcut when it isn't sure.** If the match isn't clear, nothing is loaded and the site behaves as normal. Press **Alt+Shift+J** (or use the **Load subtitles from Jimaku** button in the extension popup or the **Load from Jimaku** button in the side panel). A clear match loads straight away. Otherwise the Jimaku search opens with the search already run and the likely file at the top, marked **Suggested**. Clicking a file loads it, with no OK button to press afterwards.
+- **Better search terms.** Searches use only the show's name, without the episode title or the site's name, so you no longer need to edit the search term.
+- **Easy to correct.** Press Alt+Shift+J again on the same episode to choose a different file. Your new choice becomes the one remembered for that show.
+
+## Setup guide
+
+### 1. Install the tools (once)
+
+You need these on your computer:
+
+- [Git](https://git-scm.com/downloads)
+- [Node.js](https://nodejs.org/) **version 24 or newer**. Check with `node -v`.
+- **pnpm version 11**. Install it with:
+
+    ```bash
+    npm install -g pnpm@11
+    ```
+
+### 2. Download and build the extension
+
+```bash
+git clone https://github.com/niceguys72/better-asb.git
+cd better-asb
+pnpm install
+pnpm --filter @project/extension run build
+```
+
+The build takes about a minute. The finished extension is in the folder `extension/.output/chrome-mv3`.
+
+### 3. Load it into Chrome
+
+1. If you have the official asbplayer from the Chrome Web Store, turn it off first: open `chrome://extensions` and switch asbplayer off. better-asb uses the same extension ID, so having both on at once causes conflicts.
+2. On `chrome://extensions`, turn on **Developer mode** (top right).
+3. Click **Load unpacked** and choose the `extension/.output/chrome-mv3` folder inside your `better-asb` folder.
+4. Optional: click the puzzle-piece icon in Chrome's toolbar and pin better-asb so its popup is one click away.
+
+Keep the `better-asb` folder where it is. Chrome loads the extension from that folder each time it starts.
+
+### 4. Connect Jimaku (once)
+
+1. Create a free account on [jimaku.cc](https://jimaku.cc), then copy your API key from [your account page](https://jimaku.cc/account).
+2. Open an episode on your streaming site and press **Alt+Shift+J**.
+3. In the window that opens, paste your API key into the **Jimaku API key** field. It's saved automatically.
+4. Click in the search box and press **Enter** to search, then click the show and the subtitle file you want.
+5. Check that **Load subtitles automatically when an episode starts** is switched on. It's on by default.
+
+From now on, opening the next episode of that show loads its subtitles automatically.
+
+### 5. Everyday use
+
+| You want to… | Do this |
+| --- | --- |
+| Watch with Japanese subtitles | Open the episode. Subtitles load by themselves. |
+| Load subtitles when nothing loaded | Press **Alt+Shift+J**, or use the popup or side panel button. |
+| Swap to a different subtitle file | Press **Alt+Shift+J** again on the same episode and pick another file. |
+| Turn automatic loading off | Press Alt+Shift+J and switch off **Load subtitles automatically…** |
+| Use asbplayer's normal subtitle picker | Use **Ctrl+Shift+F** or **Load subtitles** as before. |
+
+To change the shortcut, open `chrome://extensions/shortcuts` and find **Load Japanese subtitles for this episode from Jimaku**.
+
+### 6. Updating
+
+```bash
+cd better-asb
+git pull
+pnpm install
+pnpm --filter @project/extension run build
+```
+
+Then open `chrome://extensions` and click the **reload** (circular arrow) icon on the better-asb card.
+
+### Troubleshooting
+
+- **Nothing loads automatically.** Automatic loading only runs when the page title includes an episode number, or for shows you've already loaded from Jimaku. Press Alt+Shift+J the first time you watch a show. Also check that your API key is saved and the automatic loading switch is on.
+- **The wrong show or file was loaded.** Press Alt+Shift+J, press the back arrow next to the show's name to see the other search results, and pick the right one. better-asb remembers the correction.
+- **A later season loads season 1's subtitles.** Jimaku lists each season as its own entry. Press Alt+Shift+J and choose the entry for the right season once.
+- **`pnpm install` complains about the Node version.** Install Node.js 24 or newer and open a new terminal.
+- **Alt+Shift+J does nothing.** Another extension may already use that shortcut. Set a different one at `chrome://extensions/shortcuts`.
+
+### Building for Firefox
+
+Run `pnpm --filter @project/extension run build:firefox` instead. The output goes to `extension/.output/firefox-mv2`; load it from `about:debugging#/runtime/this-firefox` with **Load Temporary Add-on**. The Firefox build hasn't been tested with the Jimaku changes.
+
+---
+
 # asbplayer
 
 **asbplayer** is a browser-based media player and Chrome extension developed for language learners who learn their target language through subtitled media. With asbplayer, you can:
