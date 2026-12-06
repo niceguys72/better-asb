@@ -218,6 +218,8 @@ interface Props {
     hasSeenFtue?: boolean;
     hideRememberTrackPreferenceToggle?: boolean;
     hideVideoNameTextField?: boolean;
+    // Open straight into the online search, and load the chosen file without another confirmation
+    openOnlineSearch?: boolean;
     isGenericPage?: boolean;
     showGenericPageOption?: boolean;
     genericSubtitleParser?: GenericParseType;
@@ -258,6 +260,7 @@ export default function VideoDataSyncDialog({
     hasSeenFtue,
     hideRememberTrackPreferenceToggle,
     hideVideoNameTextField,
+    openOnlineSearch,
     isGenericPage,
     showGenericPageOption,
     genericSubtitleParser,
@@ -345,11 +348,14 @@ export default function VideoDataSyncDialog({
         setGenericSubtitleParserChanged(true);
     }
 
-    function allSelectedSubtitleTracks() {
-        const selectedSubtitleTracks: ConfirmedVideoDataSubtitleTrack[] = selectedSubtitleTrackIds
+    function allSelectedSubtitleTracks(
+        trackIds: readonly string[] = selectedSubtitleTrackIds,
+        tracks: VideoDataSubtitleTrack[] = subtitleTracks
+    ) {
+        const selectedSubtitleTracks: ConfirmedVideoDataSubtitleTrack[] = trackIds
             .map((selected): ConfirmedVideoDataSubtitleTrack | undefined => {
-                const subtitle = subtitleTracks.find((subtitle) => subtitle.id === selected) ??
-                    subtitleTracks.find(isEmptySubtitleSlot) ?? {
+                const subtitle = tracks.find((subtitle) => subtitle.id === selected) ??
+                    tracks.find(isEmptySubtitleSlot) ?? {
                         id: emptySubtitleSlotId,
                         label: '',
                         language: '-',
@@ -469,6 +475,21 @@ export default function VideoDataSyncDialog({
     const [onlineDialogOpen, setOnlineDialogOpen] = useState(false);
     const [onlineDialogTrackNumber, setOnlineDialogTrackNumber] = useState<number>();
     const detectedTitleHint = useMemo(() => suggestedName.trim(), [suggestedName]);
+    // Set while the picker was opened only to search online, so importing finishes the whole flow
+    const [onlineOnlyFlow, setOnlineOnlyFlow] = useState(false);
+    const allSelectedSubtitleTracksRef = useRef(allSelectedSubtitleTracks);
+    allSelectedSubtitleTracksRef.current = allSelectedSubtitleTracks;
+
+    useEffect(() => {
+        if (open && openOnlineSearch) {
+            setOnlineOnlyFlow(true);
+            setOnlineDialogTrackNumber(undefined);
+            setOnlineDialogOpen(true);
+        } else if (!open) {
+            setOnlineOnlyFlow(false);
+            setOnlineDialogOpen(false);
+        }
+    }, [open, openOnlineSearch]);
 
     useEffect(() => {
         return fileSelector.onFilesSelected((files) => {
@@ -529,9 +550,17 @@ export default function VideoDataSyncDialog({
         setOnlineDialogOpen(true);
     }, []);
 
+    const onlineImportedRef = useRef(false);
+
     const handleOnlineDialogClose = useCallback(() => {
         setOnlineDialogOpen(false);
-    }, []);
+        if (onlineOnlyFlow) {
+            setOnlineOnlyFlow(false);
+            // Dismissing the search dismisses the whole Jimaku flow
+            if (!onlineImportedRef.current) onCancel();
+        }
+        onlineImportedRef.current = false;
+    }, [onlineOnlyFlow, onCancel]);
 
     const handleImportOnlineFile = useCallback(
         async ({ name, url }: { name: string; url: string }) => {
@@ -543,7 +572,8 @@ export default function VideoDataSyncDialog({
                 extension,
             } satisfies VideoDataSubtitleTrack;
 
-            onSubtitleTracks([...subtitleTracks, track]);
+            const newSubtitleTracks = [...subtitleTracks, track];
+            onSubtitleTracks(newSubtitleTracks);
             const newSelectedSubtitleTrackIds = [...selectedSubtitleTrackIds];
             if (onlineDialogTrackNumber !== undefined) {
                 newSelectedSubtitleTrackIds[onlineDialogTrackNumber] = track.id;
@@ -556,6 +586,16 @@ export default function VideoDataSyncDialog({
                 }
             }
             onSelectedSubtitleTrackIds(newSelectedSubtitleTrackIds);
+            setFocusOkAfterFileSelection(true);
+
+            if (onlineOnlyFlow) {
+                onlineImportedRef.current = true;
+                onConfirm(
+                    allSelectedSubtitleTracksRef.current(newSelectedSubtitleTrackIds, newSubtitleTracks),
+                    false,
+                    audioTracks?.length === 1 ? undefined : selectedAudioTrackIndex
+                );
+            }
         },
         [
             subtitleTracks,
@@ -563,6 +603,10 @@ export default function VideoDataSyncDialog({
             onlineDialogTrackNumber,
             onSubtitleTracks,
             onSelectedSubtitleTrackIds,
+            onlineOnlyFlow,
+            onConfirm,
+            audioTracks,
+            selectedAudioTrackIndex,
         ]
     );
 
@@ -806,6 +850,10 @@ export default function VideoDataSyncDialog({
                 onJimakuRecentWorksChange={(jimakuRecentWorks) => onOnlineSourceConfigChanged({ jimakuRecentWorks })}
                 jimakuEpisodeRegex={onlineSubtitleSourceConfig.jimakuEpisodeRegex ?? ''}
                 onJimakuEpisodeRegexChange={(jimakuEpisodeRegex) => onOnlineSourceConfigChanged({ jimakuEpisodeRegex })}
+                jimakuAutoLoad={onlineSubtitleSourceConfig.jimakuAutoLoad !== false}
+                onJimakuAutoLoadChange={(jimakuAutoLoad) => onOnlineSourceConfigChanged({ jimakuAutoLoad })}
+                jimakuShowMappings={onlineSubtitleSourceConfig.jimakuShowMappings ?? {}}
+                onJimakuShowMappingsChange={(jimakuShowMappings) => onOnlineSourceConfigChanged({ jimakuShowMappings })}
             />
         </>
     );

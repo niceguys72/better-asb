@@ -330,6 +330,8 @@ export interface ToggleVideoSelectMessage extends Message {
     readonly command: 'toggle-video-select';
     readonly fromAsbplayerId?: string;
     readonly subtitleFiles?: SubtitleFile[];
+    // Find subtitles on Jimaku, asking only when the match is unclear
+    readonly jimaku?: boolean;
 }
 
 export interface ShowAnkiUiAfterRerecordMessage extends Message {
@@ -851,6 +853,8 @@ export interface CopyToClipboardMessage extends Message {
 export interface LoadSubtitlesMessage extends Message {
     readonly command: 'load-subtitles';
     readonly fromAsbplayerId?: string;
+    // Find subtitles on Jimaku, asking only when the match is unclear
+    readonly jimaku?: boolean;
 }
 
 export interface RequestActiveTabPermissionMessage extends Message {

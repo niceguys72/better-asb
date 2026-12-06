@@ -1,4 +1,12 @@
-import type { Command, HttpPostMessage, OpenStatisticsOverlayMessage, PopupToExtensionCommand } from '@project/common';
+import type {
+    Command,
+    ExtensionToVideoCommand,
+    HttpPostMessage,
+    OpenStatisticsOverlayMessage,
+    PopupToExtensionCommand,
+    ToggleVideoSelectMessage,
+} from '@project/common';
+import SubtitlesIcon from '@mui/icons-material/Subtitles';
 import type { AsbplayerSettings, Profile } from '@project/common/settings';
 import { chromeCommandBindsToKeyBinds, dictionaryTrackEnabled } from '@project/common/settings';
 import SettingsForm from '@project/common/components/SettingsForm';
@@ -175,6 +183,17 @@ const Popup = ({
         whereAsbplayer: (a) => a.tab?.id === currentTabId,
         whereVideoElement: (v) => v.id === currentTabId,
     });
+    const handleLoadJimakuSubtitles = useCallback(() => {
+        if (currentTabId === undefined) return;
+        const command: ExtensionToVideoCommand<ToggleVideoSelectMessage> = {
+            sender: 'asbplayer-extension-to-video',
+            message: { command: 'toggle-video-select', jimaku: true },
+        };
+        void browser.tabs
+            .sendMessage(currentTabId, command)
+            .catch(() => {})
+            .finally(() => window.close());
+    }, [currentTabId]);
     const hasPendingExternalConnection =
         Object.values(activePendingExternalConnections(externalConnections, Date.now())).length > 0;
     const autoSelectedPendingRef = useRef(false);
@@ -263,6 +282,12 @@ const Popup = ({
                         orientation="horizontal"
                         sx={{ '& .MuiButtonGroup-grouped': { border: 0 } }}
                     >
+                        <NavButton
+                            startIcon={<SubtitlesIcon />}
+                            onClick={handleLoadJimakuSubtitles}
+                            disabled={currentTabId === undefined}
+                            label="Load subtitles from Jimaku"
+                        />
                         <NavButton startIcon={<LaunchIcon />} onClick={onOpenApp} label={t('action.openApp')} />
                         {!isMobile && (
                             <NavButton

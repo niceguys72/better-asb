@@ -202,6 +202,13 @@ export default defineConfig({
                 },
                 description: '__MSG_shortcutSelectSubtitleTrackDescription__',
             },
+            'load-jimaku-subtitles': {
+                suggested_key: {
+                    default: 'Alt+Shift+J',
+                    mac: 'Alt+Shift+J',
+                },
+                description: '__MSG_shortcutLoadJimakuSubtitlesDescription__',
+            },
             'export-card': {
                 description: '__MSG_shortcutExportCardDescription__',
             },

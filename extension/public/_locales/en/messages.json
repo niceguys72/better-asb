@@ -26,6 +26,9 @@
     "shortcutSelectSubtitleTrackDescription": {
         "message": "Select subtitle tracks to load."
     },
+    "shortcutLoadJimakuSubtitlesDescription": {
+        "message": "Load Japanese subtitles for this episode from Jimaku."
+    },
     "contextMenuMineSubtitle": {
         "message": "Mine Subtitle"
     },

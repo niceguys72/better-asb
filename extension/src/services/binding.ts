@@ -43,6 +43,7 @@ import {
     VideoDataUiOpenReason,
 } from '@project/common';
 import type {
+    LoadSubtitlesMessage,
     SubtitleSourceMessage,
     SubtitleSourceToVideoMessage,
     AckMessage,
@@ -1403,7 +1404,11 @@ export default class Binding {
                         }
                         break;
                     case 'load-subtitles':
-                        this.showVideoDataDialog(false);
+                        if ((request.message as LoadSubtitlesMessage).jimaku) {
+                            this.loadJimakuSubtitles();
+                        } else {
+                            this.showVideoDataDialog(false);
+                        }
                         break;
                     case 'start-recording-audio-with-timeout': {
                         const startRecordingAudioWithTimeoutMessage =
@@ -2159,6 +2164,10 @@ export default class Binding {
         }
 
         this.video.pause();
+    }
+
+    loadJimakuSubtitles(fromAsbplayerId?: string) {
+        void this.videoDataSyncController.loadFromJimaku({ fromAsbplayerId });
     }
 
     showVideoDataDialog(openedFromMiningCommand: boolean, fromAsbplayerId?: string) {

@@ -3,6 +3,8 @@
 // "Global state" exists for other kinds of key/value pairs that should
 // not be affected by settings profiles. For example: FTUE state.
 
+import type { JimakuShowMappings } from '@project/common/subtitle-sources/jimaku-auto-match';
+
 export enum AnnotationTutorialState {
     hasNotSeen = 0,
     shouldSee = 1,
@@ -19,6 +21,10 @@ export interface OnlineSubtitleSourceConfig {
     jimakuSearchCategory: 'anime' | 'drama';
     jimakuRecentWorks?: JimakuCachedWork[];
     jimakuEpisodeRegex?: string;
+    // Load matching Jimaku subtitles by themselves when an episode starts playing
+    jimakuAutoLoad?: boolean;
+    // Jimaku entry (and preferred release) remembered per show, keyed by showKey()
+    jimakuShowMappings?: JimakuShowMappings;
 }
 
 export type GenericParseType = 'off' | 'base' | 'aggressive';
@@ -101,6 +107,8 @@ export const initialGlobalState: GlobalState = {
         jimakuApiKey: '',
         jimakuSearchCategory: 'anime',
         jimakuRecentWorks: [],
+        jimakuAutoLoad: true,
+        jimakuShowMappings: {},
     },
     externalConnections: {},
 };
