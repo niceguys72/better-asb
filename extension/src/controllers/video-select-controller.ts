@@ -27,6 +27,7 @@ export default class VideoSelectController {
     private readonly _settings: SettingsProvider = new SettingsProvider(new ExtensionSettingsStorage());
     private readonly _isBindingsSorted: boolean;
     private _subtitleFiles?: SubtitleFile[];
+    private _jimaku = false;
 
     private messageListener?: (
         request: any,
@@ -70,7 +71,8 @@ export default class VideoSelectController {
                         false,
                         request.message.fromAsbplayerId,
                         request.src,
-                        request.message.subtitleFiles
+                        request.message.subtitleFiles,
+                        request.message.jimaku === true
                     );
                     break;
                 case 'copy-subtitle':
@@ -104,7 +106,8 @@ export default class VideoSelectController {
         openedFromMiningCommand: boolean,
         fromAsbplayerId?: string,
         targetSrc?: string,
-        subtitleFiles?: SubtitleFile[]
+        subtitleFiles?: SubtitleFile[],
+        jimaku: boolean = false
     ) {
         if (targetSrc !== undefined) {
             const binding = this._bindings.find((b) => b.registeredVideoSrc === targetSrc);
@@ -114,6 +117,8 @@ export default class VideoSelectController {
                     await binding.loadSubtitles(await this._tracksForSubtitleFiles(subtitleFiles), {
                         syncWithAsbplayerId: fromAsbplayerId,
                     });
+                } else if (jimaku) {
+                    binding.loadJimakuSubtitles(fromAsbplayerId);
                 } else {
                     binding.showVideoDataDialog(openedFromMiningCommand, fromAsbplayerId);
                 }
@@ -125,6 +130,8 @@ export default class VideoSelectController {
             if (binding.subscribed) {
                 if (subtitleFiles !== undefined) {
                     await binding.loadSubtitles(await this._tracksForSubtitleFiles(subtitleFiles));
+                } else if (jimaku) {
+                    binding.loadJimakuSubtitles();
                 } else {
                     binding.showVideoDataDialog(openedFromMiningCommand);
                 }
@@ -133,6 +140,7 @@ export default class VideoSelectController {
             // Toggle on
             void this._showUi(openedFromMiningCommand);
             this._subtitleFiles = subtitleFiles;
+            this._jimaku = jimaku;
         }
     }
 
@@ -179,7 +187,10 @@ export default class VideoSelectController {
                                 (message as VideoSelectModeConfirmMessage).selectedVideoElementSrc
                         );
                         if (binding !== undefined) {
-                            if (this._subtitleFiles === undefined) {
+                            if (this._jimaku) {
+                                binding.loadJimakuSubtitles();
+                                this._jimaku = false;
+                            } else if (this._subtitleFiles === undefined) {
                                 binding.showVideoDataDialog(false);
                             } else {
                                 await binding.loadSubtitles(await this._tracksForSubtitleFiles(this._subtitleFiles));
@@ -198,6 +209,7 @@ export default class VideoSelectController {
                         client.updateState({ open: false });
                         this._frame.hide();
                         this._subtitleFiles = undefined;
+                        this._jimaku = false;
                     }
                 })().catch((error) => asbError('video/select', error));
             });

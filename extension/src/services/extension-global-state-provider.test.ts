@@ -33,6 +33,8 @@ it('can retrieve all keys', async () => {
             jimakuApiKey: '',
             jimakuSearchCategory: 'anime',
             jimakuRecentWorks: [],
+            jimakuAutoLoad: true,
+            jimakuShowMappings: {},
         },
         externalConnections: {},
     });

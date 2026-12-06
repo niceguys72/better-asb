@@ -324,6 +324,19 @@ export default function SidePanel({
         void browser.runtime.sendMessage(message);
     }, [currentTabId]);
 
+    const handleLoadJimakuSubtitles = useCallback(() => {
+        if (currentTabId === undefined) {
+            return;
+        }
+
+        const message: AsbPlayerToTabCommand<LoadSubtitlesMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'load-subtitles', jimaku: true },
+            tabId: currentTabId,
+        };
+        void browser.runtime.sendMessage(message);
+    }, [currentTabId]);
+
     const handleDownloadSubtitles = useCallback(() => {
         if (!canDownloadSubtitles || subtitles === undefined) return;
         try {
@@ -787,6 +800,7 @@ export default function SidePanel({
                             videoElementCount={videoElementCount}
                             miningHistoryCount={copyHistoryItems.length}
                             onLoadSubtitles={handleLoadSubtitles}
+                            onLoadJimakuSubtitles={handleLoadJimakuSubtitles}
                             onShowMiningHistory={handleShowCopyHistory}
                             onOpenUserGuide={handleOpenUserGuide}
                         />

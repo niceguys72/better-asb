@@ -10,12 +10,14 @@ import LoadSubtitlesIcon from '@project/common/components/LoadSubtitlesIcon';
 import HistoryIcon from '@mui/icons-material/History';
 import ButtonGroup from '@mui/material/ButtonGroup';
 import TutorialIcon from '@project/common/components/TutorialIcon';
+import SubtitlesIcon from '@mui/icons-material/Subtitles';
 
 interface Props {
     extension: ChromeExtension;
     videoElementCount: number;
     miningHistoryCount: number;
     onLoadSubtitles: () => void;
+    onLoadJimakuSubtitles: () => void;
     onShowMiningHistory: () => void;
     onOpenUserGuide: () => void;
 }
@@ -35,6 +37,7 @@ const SidePanelHome = ({
     videoElementCount,
     miningHistoryCount,
     onLoadSubtitles,
+    onLoadJimakuSubtitles,
     onShowMiningHistory,
     onOpenUserGuide,
 }: Props) => {
@@ -53,6 +56,13 @@ const SidePanelHome = ({
                         onClick={onLoadSubtitles}
                     >
                         {t('action.loadSubtitles')}
+                    </Button>
+                    <Button
+                        startIcon={<SubtitlesIcon />}
+                        disabled={videoElementCount === 0}
+                        onClick={onLoadJimakuSubtitles}
+                    >
+                        Load from Jimaku
                     </Button>
                     <Button startIcon={<HistoryIcon />} onClick={onShowMiningHistory}>
                         {`${t('bar.miningHistory')} (${miningHistoryCount})`}

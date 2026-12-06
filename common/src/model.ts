@@ -301,6 +301,8 @@ export interface VideoDataUiModel {
     isGenericPage: boolean;
     showGenericPageOption: boolean;
     genericSubtitleParser: GenericParseType;
+    // Open straight into the online (Jimaku) search instead of the track picker
+    openOnlineSearch?: boolean;
 }
 
 export interface SubtitleTrack {

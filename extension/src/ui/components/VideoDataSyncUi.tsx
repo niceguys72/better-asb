@@ -51,6 +51,7 @@ export default function VideoDataSyncUi({ bridge }: Props) {
     const [isGenericPage, setIsGenericPage] = useState(false);
     const [showGenericPageOption, setShowGenericPageOption] = useState(false);
     const [genericSubtitleParser, setGenericSubtitleParser] = useState<GenericParseType>('off');
+    const [openOnlineSearch, setOpenOnlineSearch] = useState(false);
     const [onlineSubtitleSourceConfig, setOnlineSubtitleSourceConfig] = useState<OnlineSubtitleSourceConfig>({
         jimakuApiKey: '',
         jimakuSearchCategory: 'anime',
@@ -112,6 +113,11 @@ export default function VideoDataSyncUi({ bridge }: Props) {
             }
 
             const model = (message as UpdateStateMessage).state as Partial<VideoDataUiModel>;
+
+            // Before opening, so the dialog sees it on the same render that opens it
+            if (model.openOnlineSearch !== undefined) {
+                setOpenOnlineSearch(model.openOnlineSearch);
+            }
 
             if (model.open !== undefined) {
                 if (model.open) {
@@ -291,6 +297,7 @@ export default function VideoDataSyncUi({ bridge }: Props) {
                     hasSeenFtue={hasSeenFtue}
                     hideRememberTrackPreferenceToggle={hideRememberTrackPreferenceToggle}
                     isGenericPage={isGenericPage}
+                    openOnlineSearch={openOnlineSearch}
                     showGenericPageOption={showGenericPageOption}
                     genericSubtitleParser={genericSubtitleParser}
                     fileSelector={fileSelector}

@@ -32,6 +32,18 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import SettingsIcon from '@mui/icons-material/Settings';
 import { asbError, asbWarn } from '@project/common/util/log';
+import Switch from '@mui/material/Switch';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import {
+    fileTemplate,
+    parseShowHint,
+    pickEntry,
+    pickFile,
+    showKey,
+    upsertShowMapping,
+} from '@project/common/subtitle-sources/jimaku-auto-match';
+import type { JimakuShowMappings } from '@project/common/subtitle-sources/jimaku-auto-match';
+import { isSupportedJimakuFile } from '@project/common/subtitle-sources/jimaku-auto-find';
 
 interface OnlineSubtitleImportCandidate {
     name: string;
@@ -52,13 +64,15 @@ interface Props {
     onJimakuRecentWorksChange: (recentWorks: JimakuCachedWork[]) => void;
     jimakuEpisodeRegex: string;
     onJimakuEpisodeRegexChange: (jimakuEpisodeRegex: string) => void;
+    jimakuAutoLoad: boolean;
+    onJimakuAutoLoadChange: (jimakuAutoLoad: boolean) => void;
+    jimakuShowMappings: JimakuShowMappings;
+    onJimakuShowMappingsChange: (jimakuShowMappings: JimakuShowMappings) => void;
 }
 
-const SUPPORTED_JIMAKU_EXTENSIONS = ['.srt', '.ass'];
 const MAX_RECENT_WORKS = 10;
 
-const isSupportedSubtitleFile = (name: string) =>
-    SUPPORTED_JIMAKU_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
+const isSupportedSubtitleFile = isSupportedJimakuFile;
 
 const maskApiToken = (apiToken: string) => '•'.repeat(Array.from(apiToken).length);
 
@@ -98,6 +112,10 @@ export default function OnlineSubtitleSourceDialog({
     onJimakuRecentWorksChange,
     jimakuEpisodeRegex,
     onJimakuEpisodeRegexChange,
+    jimakuAutoLoad,
+    onJimakuAutoLoadChange,
+    jimakuShowMappings,
+    onJimakuShowMappingsChange,
 }: Props) {
     const { t } = useTranslation();
     const [searching, setSearching] = useState(false);
@@ -133,13 +151,32 @@ export default function OnlineSubtitleSourceDialog({
         [onJimakuRecentWorksChange]
     );
 
-    const { episode: detectedEpisode, cleaned: cleanedHint } = useMemo(
+    const { episode: preparedEpisode, cleaned: cleanedHint } = useMemo(
         () => prepareHint(detectedTitleHint, jimakuEpisodeRegex),
         [detectedTitleHint, jimakuEpisodeRegex]
     );
-    // Read via ref so editing the episode regex does not reset the open dialog
-    const cleanedHintRef = useRef(cleanedHint);
-    cleanedHintRef.current = cleanedHint;
+    // Show title without the episode title or site name, which would otherwise break the search
+    const parsedHint = useMemo(
+        () => parseShowHint(detectedTitleHint, jimakuEpisodeRegex),
+        [detectedTitleHint, jimakuEpisodeRegex]
+    );
+    const detectedEpisode = parsedHint.episode ?? preparedEpisode;
+    const hintKey = useMemo(() => showKey(parsedHint), [parsedHint]);
+    const rememberedShow = hintKey === undefined ? undefined : jimakuShowMappings[hintKey];
+    const initialQuery = parsedHint.title || cleanedHint;
+    // Read via refs so editing the episode regex or API key does not reset the open dialog
+    const initialQueryRef = useRef(initialQuery);
+    initialQueryRef.current = initialQuery;
+    const rememberedShowRef = useRef(rememberedShow);
+    rememberedShowRef.current = rememberedShow;
+    const detectedEpisodeRef = useRef(detectedEpisode);
+    detectedEpisodeRef.current = detectedEpisode;
+    const parsedHintRef = useRef(parsedHint);
+    parsedHintRef.current = parsedHint;
+    const apiKeyRef = useRef(jimakuApiKey);
+    apiKeyRef.current = jimakuApiKey;
+    const showMappingsRef = useRef(jimakuShowMappings);
+    showMappingsRef.current = jimakuShowMappings;
     const episodeRegexValid = useMemo(() => isValidEpisodeRegex(jimakuEpisodeRegex.trim()), [jimakuEpisodeRegex]);
     const isApiKeyMissing = jimakuApiKey.trim().length === 0;
     const jimakuApiKeyVisible = showJimakuApiKey || !jimakuApiKey;
@@ -168,67 +205,84 @@ export default function OnlineSubtitleSourceDialog({
     }, []);
 
     useEffect(() => {
-        if (open) {
-            resetState();
-            setQuery(cleanedHintRef.current);
-        }
-    }, [open, detectedTitleHint, resetState]);
-
-    useEffect(() => {
         resultsCache.current.clear();
     }, [query]);
 
-    const handleSearchJimaku = useCallback(async () => {
-        setError(undefined);
-        setSearching(true);
-        setFilterString('');
-        fileLoadRequestIdRef.current += 1;
-        selectedEntryIdRef.current = undefined;
-        setLoadingJimakuFiles(false);
+    // Set to the entry chosen automatically from the next search's results, if it is a clear match
+    const autoEnterRef = useRef(false);
+    const loadJimakuFilesRef =
+        useRef<(entry: { id: number; name: string }, episode: number | undefined) => Promise<void>>(undefined);
 
-        try {
-            const cacheKey = query.trim();
-            const cached = resultsCache.current.get(cacheKey);
-            if (cached) {
-                const cachedResult = jimakuSearchCategory === 'anime' ? cached.anime : cached.drama;
-                if (cachedResult.length > 0) {
-                    setLastQuery(query);
-                    setLastSearchCategory(jimakuSearchCategory);
-                    setJimakuEntries(cachedResult.map((entry) => ({ id: entry.id, name: entry.name })));
-                    setJimakuSelectedEntry(undefined);
-                    setJimakuFiles(undefined);
-                    selectedEntryIdRef.current = undefined;
-                    setSearching(false);
-                    return;
-                }
-            }
-
-            const client = new JimakuClient({ apiKey: jimakuApiKey, clientId });
-            const result =
-                jimakuSearchCategory === 'anime'
-                    ? await client.searchEntries(query)
-                    : await client.searchEntries(query, false);
-
-            setLastQuery(query);
-            setLastSearchCategory(jimakuSearchCategory);
-            setJimakuEntries(result.data.map((entry) => ({ id: entry.id, name: entry.name })));
-            const cacheEntry = resultsCache.current.get(cacheKey) ?? { anime: [], drama: [] };
-            if (jimakuSearchCategory === 'anime') {
-                cacheEntry.anime = result.data;
-            } else {
-                cacheEntry.drama = result.data;
-            }
-            resultsCache.current.set(cacheKey, cacheEntry);
-            setJimakuSelectedEntry(undefined);
-            setJimakuFiles(undefined);
+    const runSearch = useCallback(
+        async (query: string) => {
+            setError(undefined);
+            setSearching(true);
+            setFilterString('');
+            fileLoadRequestIdRef.current += 1;
             selectedEntryIdRef.current = undefined;
-        } catch (e) {
-            asbError('subtitle/source', e);
-            setError((e as Error).message);
-        } finally {
-            setSearching(false);
-        }
-    }, [jimakuApiKey, clientId, query, jimakuSearchCategory]);
+            setLoadingJimakuFiles(false);
+
+            try {
+                const cacheKey = query.trim();
+                const cached = resultsCache.current.get(cacheKey);
+                if (cached) {
+                    const cachedResult = jimakuSearchCategory === 'anime' ? cached.anime : cached.drama;
+                    if (cachedResult.length > 0) {
+                        autoEnterRef.current = false;
+                        setLastQuery(query);
+                        setLastSearchCategory(jimakuSearchCategory);
+                        setJimakuEntries(cachedResult.map((entry) => ({ id: entry.id, name: entry.name })));
+                        setJimakuSelectedEntry(undefined);
+                        setJimakuFiles(undefined);
+                        selectedEntryIdRef.current = undefined;
+                        setSearching(false);
+                        return;
+                    }
+                }
+
+                const client = new JimakuClient({ apiKey: jimakuApiKey, clientId });
+                const result =
+                    jimakuSearchCategory === 'anime'
+                        ? await client.searchEntries(query)
+                        : await client.searchEntries(query, false);
+
+                setLastQuery(query);
+                setLastSearchCategory(jimakuSearchCategory);
+                setJimakuEntries(result.data.map((entry) => ({ id: entry.id, name: entry.name })));
+
+                const cacheEntry = resultsCache.current.get(cacheKey) ?? { anime: [], drama: [] };
+                if (jimakuSearchCategory === 'anime') {
+                    cacheEntry.anime = result.data;
+                } else {
+                    cacheEntry.drama = result.data;
+                }
+                resultsCache.current.set(cacheKey, cacheEntry);
+                setJimakuSelectedEntry(undefined);
+                setJimakuFiles(undefined);
+                selectedEntryIdRef.current = undefined;
+
+                // Must come after the reset above, which would otherwise undo the selection
+                if (autoEnterRef.current) {
+                    autoEnterRef.current = false;
+                    const picked = pickEntry(result.data, { ...parsedHintRef.current, title: query });
+                    if (picked !== undefined) {
+                        void loadJimakuFilesRef.current?.(
+                            { id: picked.id, name: picked.name },
+                            detectedEpisodeRef.current
+                        );
+                    }
+                }
+            } catch (e) {
+                asbError('subtitle/source', e);
+                setError((e as Error).message);
+            } finally {
+                setSearching(false);
+            }
+        },
+        [jimakuApiKey, clientId, jimakuSearchCategory]
+    );
+
+    const handleSearchJimaku = useCallback(() => runSearch(query), [runSearch, query]);
 
     const prevCategoryRef = useRef(jimakuSearchCategory);
     useEffect(() => {
@@ -293,6 +347,31 @@ export default function OnlineSubtitleSourceDialog({
         [jimakuApiKey, clientId, upsertRecentWork]
     );
 
+    loadJimakuFilesRef.current = loadJimakuFiles;
+    const runSearchRef = useRef(runSearch);
+    runSearchRef.current = runSearch;
+
+    // On open, go as far as possible without input: straight to a remembered show's files,
+    // otherwise search for the detected title and enter the result if it's a clear match.
+    useEffect(() => {
+        if (!open) return;
+        resetState();
+        setQuery(initialQueryRef.current);
+
+        if (apiKeyRef.current.trim().length === 0) return;
+
+        const remembered = rememberedShowRef.current;
+        if (remembered !== undefined) {
+            void loadJimakuFilesRef.current?.(
+                { id: remembered.entryId, name: remembered.entryName },
+                detectedEpisodeRef.current
+            );
+        } else if (initialQueryRef.current.trim().length > 0) {
+            autoEnterRef.current = true;
+            void runSearchRef.current(initialQueryRef.current);
+        }
+    }, [open, detectedTitleHint, resetState]);
+
     const handleLoadJimakuFiles = useCallback(
         (entry: { id: number; name: string }) => {
             void loadJimakuFiles(entry, detectedEpisode);
@@ -306,12 +385,27 @@ export default function OnlineSubtitleSourceDialog({
         }
     }, [loadJimakuFiles, jimakuSelectedEntry]);
 
+    const rememberShow = useCallback(
+        (file: OnlineSubtitleImportCandidate) => {
+            if (hintKey === undefined || jimakuSelectedEntry === undefined) return;
+            onJimakuShowMappingsChange(
+                upsertShowMapping(showMappingsRef.current, hintKey, {
+                    entryId: jimakuSelectedEntry.id,
+                    entryName: jimakuSelectedEntry.name,
+                    fileTemplate: fileTemplate(file.name),
+                })
+            );
+        },
+        [hintKey, jimakuSelectedEntry, onJimakuShowMappingsChange]
+    );
+
     const handleImport = useCallback(
         async (file: OnlineSubtitleImportCandidate) => {
             setError(undefined);
             setLoadingFiles(true);
 
             try {
+                rememberShow(file);
                 await onImport(file);
                 onClose();
             } catch (e) {
@@ -321,7 +415,7 @@ export default function OnlineSubtitleSourceDialog({
                 setLoadingFiles(false);
             }
         },
-        [onClose, onImport]
+        [onClose, onImport, rememberShow]
     );
 
     const handleSearch = handleSearchJimaku;
@@ -330,9 +424,17 @@ export default function OnlineSubtitleSourceDialog({
     const filteredJimakuEntries = useMemo(() => {
         return jimakuEntries.filter((entry) => entry.name.toLowerCase().includes(filterString.toLowerCase()));
     }, [filterString, jimakuEntries]);
+    // The file most like the one picked last time for this show goes first
+    const suggestedFile = useMemo(() => {
+        if (jimakuFiles === undefined || jimakuSelectedEntry === undefined) return undefined;
+        const template = rememberedShow?.entryId === jimakuSelectedEntry.id ? rememberedShow.fileTemplate : undefined;
+        return pickFile(jimakuFiles, template)?.file;
+    }, [jimakuFiles, jimakuSelectedEntry, rememberedShow]);
     const filteredJimakuFiles = useMemo(() => {
-        return jimakuFiles?.filter((f) => f.name.toLowerCase().includes(filterString.toLowerCase()));
-    }, [filterString, jimakuFiles]);
+        const filtered = jimakuFiles?.filter((f) => f.name.toLowerCase().includes(filterString.toLowerCase()));
+        if (filtered === undefined || suggestedFile === undefined) return filtered;
+        return [...filtered].sort((a, b) => Number(b === suggestedFile) - Number(a === suggestedFile));
+    }, [filterString, jimakuFiles, suggestedFile]);
 
     return (
         <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
@@ -437,6 +539,17 @@ export default function OnlineSubtitleSourceDialog({
                             />
                         }
                         fullWidth
+                    />
+
+                    <FormControlLabel
+                        control={
+                            <Switch
+                                checked={jimakuAutoLoad}
+                                onChange={(e) => onJimakuAutoLoadChange(e.target.checked)}
+                                color="primary"
+                            />
+                        }
+                        label="Load subtitles automatically when an episode starts. Your choice here is remembered for each show."
                     />
 
                     {lastQuery !== undefined && jimakuSelectedEntry === undefined && (
@@ -555,8 +668,12 @@ export default function OnlineSubtitleSourceDialog({
                                         key={file.url}
                                         onClick={() => handleImport(file)}
                                         disabled={loadingFiles}
+                                        autoFocus={file === suggestedFile}
                                     >
                                         <ListItemText primary={file.name} />
+                                        {file === suggestedFile && (filteredJimakuFiles?.length ?? 0) > 1 && (
+                                            <Chip size="small" color="primary" label="Suggested" sx={{ ml: 1 }} />
+                                        )}
                                     </ListItemButton>
                                 ))}
                                 {filteredJimakuFiles?.length === 0 && (

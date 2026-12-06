@@ -400,6 +400,20 @@ export default defineBackground(() => {
                         },
                     });
                     break;
+                case 'load-jimaku-subtitles':
+                    for (const tab of tabs) {
+                        if (typeof tab.id !== 'undefined') {
+                            const extensionToVideoCommand: ExtensionToVideoCommand<ToggleVideoSelectMessage> = {
+                                sender: 'asbplayer-extension-to-video',
+                                message: {
+                                    command: 'toggle-video-select',
+                                    jimaku: true,
+                                },
+                            };
+                            void browser.tabs.sendMessage(tab.id, extensionToVideoCommand);
+                        }
+                    }
+                    break;
                 case 'take-screenshot':
                     void tabRegistry.publishCommandToVideoElements((videoElement) => {
                         if (tabs.find((t) => t.id === videoElement.tab.id) === undefined) {

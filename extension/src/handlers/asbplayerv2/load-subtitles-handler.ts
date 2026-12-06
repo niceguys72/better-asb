@@ -33,6 +33,7 @@ export default class LoadSubtitlesHandler {
             message: {
                 command: 'toggle-video-select',
                 fromAsbplayerId: loadSubtitlesCommand.message.fromAsbplayerId,
+                jimaku: loadSubtitlesCommand.message.jimaku,
             },
         };
         let published = false;
