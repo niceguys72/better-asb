@@ -42,6 +42,24 @@ describe('parseShowHint', () => {
         expect(parseShowHint('Oshi no Ko Season 2 Ep. 4')).toEqual({ title: 'Oshi no Ko', season: 2, episode: 4 });
     });
 
+    it('handles scene-style dotted names', () => {
+        expect(parseShowHint('The.Ramparts.of.Ice.S02E05.1080p.WEB-DL.AAC2.0.H.264')).toEqual({
+            title: 'The Ramparts of Ice',
+            season: 2,
+            episode: 5,
+        });
+        // Titles with spaces keep their dots
+        expect(parseShowHint('Dr. Stone S01E02').title).toBe('Dr. Stone');
+    });
+
+    it('takes the season from a heading without an episode', () => {
+        expect(parseShowHint('Koori no Jouheki 2nd Season')).toEqual({
+            title: 'Koori no Jouheki',
+            season: 2,
+            episode: undefined,
+        });
+    });
+
     it('handles CJK titles', () => {
         expect(parseShowHint('薬屋のひとりごと 第5話')).toEqual({
             title: '薬屋のひとりごと',

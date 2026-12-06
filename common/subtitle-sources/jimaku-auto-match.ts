@@ -79,6 +79,11 @@ export const parseShowHint = (hint: string | undefined, customEpisodeRegex?: str
 
     text = text.replace(VIDEO_EXTENSION, '').replace(LEADING_BRACKETS, '').replace(/_/g, ' ').trim();
 
+    // Scene-style names ("The.Ramparts.of.Ice.S02E05.1080p") use dots instead of spaces
+    if (!/\s/.test(text) && (text.match(/\./g)?.length ?? 0) >= 2) {
+        text = text.replace(/\./g, ' ').trim();
+    }
+
     let season: number | undefined;
     for (const regex of SEASON_PATTERNS) {
         const match = regex.exec(text);
@@ -196,8 +201,15 @@ const entryNames = (entry: JimakuEntry) =>
 /**
  * Picks the Jimaku entry for a show from search results, or returns undefined when the
  * choice is not clear enough to make without asking.
+ *
+ * With `guess`, always returns the most likely entry when there are any results: the best
+ * name and season match, or Jimaku's own top result when no name matches.
  */
-export const pickEntry = (entries: JimakuEntry[], parsed: ParsedShowHint): JimakuEntry | undefined => {
+export const pickEntry = (
+    entries: JimakuEntry[],
+    parsed: ParsedShowHint,
+    { guess = false }: { guess?: boolean } = {}
+): JimakuEntry | undefined => {
     if (entries.length === 0) return undefined;
 
     const query = normalizeTitle(parsed.title);
@@ -217,6 +229,11 @@ export const pickEntry = (entries: JimakuEntry[], parsed: ParsedShowHint): Jimak
         if (seasonMatch) score += wantsLaterSeason ? 3 : 1;
         return { entry, score, exact, prefix, seasonMatch };
     });
+
+    if (guess) {
+        // Stable sort keeps Jimaku's own ranking between equally good matches
+        return [...scored].sort((a, b) => b.score - a.score)[0].entry;
+    }
 
     if (entries.length === 1) {
         const only = scored[0];

@@ -8,6 +8,7 @@ import { asbError, asbTrace } from '@project/common/util/log';
 import type {
     ActiveProfileMessage,
     ConfirmedVideoDataSubtitleTrack,
+    GetTabTitleMessage,
     OpenAsbplayerSettingsMessage,
     LoadableSubtitleTrack,
     SerializedSubtitleFile,
@@ -35,14 +36,10 @@ import { isOnTutorialPage } from '@/services/tutorial';
 import { subtitleFileExtensionForUrl } from '@/pages/util';
 import { frameColorSchemeStyleBlock } from '@/services/frame-color-scheme';
 import { setGenericSubtitleParserOptionsForHost } from '@/services/generic-subtitle-parser';
-import { findJimakuSubtitle } from '@project/common/subtitle-sources/jimaku-auto-find';
+import { findJimakuSubtitle, showCandidates } from '@project/common/subtitle-sources/jimaku-auto-find';
 import type { JimakuAutoFindResult } from '@project/common/subtitle-sources/jimaku-auto-find';
-import {
-    fileTemplate,
-    parseShowHint,
-    showKey,
-    upsertShowMapping,
-} from '@project/common/subtitle-sources/jimaku-auto-match';
+import { fileTemplate, showKey, upsertShowMapping } from '@project/common/subtitle-sources/jimaku-auto-match';
+import type { JimakuFile } from '@project/common/subtitle-sources';
 import type { OnlineSubtitleSourceConfig } from '@project/common/global-state';
 
 declare global {
@@ -136,7 +133,14 @@ export default class VideoDataSyncController {
     private _subtitleParsingSettings?: SubtitleParsingSettings;
     private _jimakuAutoLoadAttempt?: string;
     private _jimakuAutoLoadInFlight = false;
-    private _jimakuLoadedLocation?: string;
+    // What was last loaded from Jimaku, so the shortcut can step through the other files
+    private _jimakuLoaded?: {
+        location: string;
+        files: JimakuFile[];
+        index: number;
+        entry: { id: number; name: string };
+        keys: string[];
+    };
 
     constructor(context: Binding, settings: SettingsProvider) {
         this._context = context;
@@ -233,7 +237,7 @@ export default class VideoDataSyncController {
         if (!this._context.hasPageScript) {
             // No site integration, so the page title is the only hint about what's playing
             if (request.kind === 'reload') {
-                void this._backgroundJimakuAutoLoad(document.title);
+                void this._backgroundJimakuAutoLoad();
             }
             return;
         }
@@ -460,7 +464,7 @@ export default class VideoDataSyncController {
         const wasLoading = previousData?.subtitles === undefined;
 
         if (wasLoading && data.subtitles !== undefined) {
-            const loadedFromJimaku = await this._backgroundJimakuAutoLoad(data.basename || document.title);
+            const loadedFromJimaku = await this._backgroundJimakuAutoLoad();
             // A newer video's data arrived while Jimaku was being searched
             if (this._syncedData !== data) return;
             if (loadedFromJimaku) {
@@ -536,16 +540,40 @@ export default class VideoDataSyncController {
         return (await globalStateProvider.get(['onlineSubtitleSourceConfig'])).onlineSubtitleSourceConfig;
     }
 
+    private async _tabTitle(): Promise<string | undefined> {
+        const command: VideoToExtensionCommand<GetTabTitleMessage> = {
+            sender: 'asbplayer-video',
+            message: { command: 'get-tab-title' },
+            src: this._context.registeredVideoSrc,
+        };
+        try {
+            const response: { title?: string } | undefined = await Promise.race([
+                browser.runtime.sendMessage(command),
+                new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1000)),
+            ]);
+            return response?.title;
+        } catch {
+            return undefined;
+        }
+    }
+
+    /**
+     * Everything on the page that might name what's playing, most reliable first. The video is
+     * often in an embedded player, so the tab's title matters more than this frame's.
+     */
+    private async _jimakuHints(): Promise<string[]> {
+        const ogTitle = document.querySelector('meta[property="og:title"]')?.getAttribute('content') ?? undefined;
+        const heading = document.querySelector('h1')?.textContent ?? undefined;
+        const hints = [this._syncedData?.basename, await this._tabTitle(), ogTitle, heading, document.title];
+        return [...new Set(hints.map((h) => h?.replace(/\s+/g, ' ').trim()).filter((h): h is string => !!h))];
+    }
+
     /**
      * Loads Jimaku subtitles for the episode that just started, without any UI, when the
      * match is clear. Returns whether subtitles were loaded.
      */
-    private async _backgroundJimakuAutoLoad(hint: string): Promise<boolean> {
+    private async _backgroundJimakuAutoLoad(): Promise<boolean> {
         if (this._isTutorial || this.pickerVisible || this._jimakuAutoLoadInFlight) return false;
-
-        const attempt = `${window.location.href}|${hint}`;
-        if (this._jimakuAutoLoadAttempt === attempt) return false;
-        this._jimakuAutoLoadAttempt = attempt;
 
         // Claimed before the first await so site auto-sync can't start in the meantime
         this._jimakuAutoLoadInFlight = true;
@@ -555,15 +583,19 @@ export default class VideoDataSyncController {
             const config = await this._jimakuConfig();
             if (config.jimakuAutoLoad === false || config.jimakuApiKey.trim().length === 0) return false;
 
+            const hints = await this._jimakuHints();
+            const attempt = `${location}|${hints.join('|')}`;
+            if (this._jimakuAutoLoadAttempt === attempt) return false;
+            this._jimakuAutoLoadAttempt = attempt;
+
             // Only spend Jimaku requests on things that look like an episode, or on shows the user
             // has already loaded from Jimaku before.
-            const parsed = parseShowHint(hint, config.jimakuEpisodeRegex);
-            const key = showKey(parsed);
-            if (key === undefined || (parsed.episode === undefined && config.jimakuShowMappings?.[key] === undefined)) {
-                return false;
-            }
+            const candidates = showCandidates(hints, config.jimakuEpisodeRegex);
+            const looksLikeEpisode = candidates.some((c) => c.episode !== undefined);
+            const isKnownShow = candidates.some((c) => config.jimakuShowMappings?.[showKey(c)!] !== undefined);
+            if (!looksLikeEpisode && !isKnownShow) return false;
 
-            const result = await findJimakuSubtitle({ hint, config, clientId: jimakuClientId });
+            const result = await findJimakuSubtitle({ hints, config, clientId: jimakuClientId });
             asbTrace('subtitle/jimaku', 'Automatic Jimaku lookup finished', {
                 status: result.status,
                 title: result.parsed?.title,
@@ -584,76 +616,128 @@ export default class VideoDataSyncController {
         }
     }
 
+    private _notify(text: string, autoHideDuration = 4000) {
+        this._context.subtitleController.notification({ text, autoHideDuration });
+    }
+
     /**
-     * Explicit "load from Jimaku": loads the match straight away when it's clear, otherwise opens
-     * the Jimaku search (already filled in) so the user only has to pick.
+     * The "load from Jimaku" shortcut. Never opens any UI: it loads the best match and reports
+     * what happened on the video. Pressed again on the same episode, it switches to the next
+     * file Jimaku has for that episode.
      */
     async loadFromJimaku({ fromAsbplayerId }: { fromAsbplayerId?: string } = {}) {
-        const openSearch = () =>
-            this.show({ reason: VideoDataUiOpenReason.userRequested, fromAsbplayerId, openOnlineSearch: true });
-
-        const config = await this._jimakuConfig();
-        // Pressing it again on the same episode means the user wants to choose something else
-        const alreadyLoadedHere = this._jimakuLoadedLocation === window.location.href;
-
-        if (config.jimakuApiKey.trim().length === 0 || alreadyLoadedHere || this._jimakuAutoLoadInFlight) {
-            await openSearch();
+        if (this._jimakuAutoLoadInFlight) {
+            this._notify('Already searching Jimaku…');
             return;
         }
 
-        const hint = this._syncedData?.basename || document.title;
-        this._context.subtitleController.notification({ text: 'Searching Jimaku…', autoHideDuration: 3000 });
+        const config = await this._jimakuConfig();
+        if (config.jimakuApiKey.trim().length === 0) {
+            this._notify('Add your Jimaku API key first: click the asbplayer icon in the toolbar.', 7000);
+            return;
+        }
+
+        const loaded = this._jimakuLoaded;
+        if (loaded !== undefined && loaded.location === window.location.href) {
+            await this._loadNextJimakuFile(loaded, fromAsbplayerId);
+            return;
+        }
+
+        this._notify('Searching Jimaku…', 15000);
+        this._jimakuAutoLoadInFlight = true;
 
         try {
-            const result = await findJimakuSubtitle({ hint, config, clientId: jimakuClientId });
-            if (
-                result.status === 'found' &&
-                result.confident &&
-                (await this._loadJimakuResult(result, fromAsbplayerId))
-            ) {
+            const hints = await this._jimakuHints();
+            const result = await findJimakuSubtitle({ hints, config, clientId: jimakuClientId, guess: true });
+            asbTrace('subtitle/jimaku', 'Jimaku lookup finished', { status: result.status, hints });
+
+            if (result.status === 'found') {
+                if (!(await this._loadJimakuResult(result, fromAsbplayerId))) {
+                    this._notify('Found subtitles on Jimaku, but they failed to load.', 6000);
+                }
                 return;
+            }
+
+            const title = result.parsed?.title;
+            const episode = result.parsed?.episode;
+            const manual = ' To search yourself, use Load subtitles → Search online subtitles.';
+            if (result.status === 'no-title') {
+                this._notify(`Couldn't tell which show this is.${manual}`, 8000);
+            } else if (result.status === 'no-entry') {
+                this._notify(`Couldn't find "${title}" on Jimaku.${manual}`, 8000);
+            } else {
+                const which = episode === undefined ? '' : ` episode ${episode}`;
+                this._notify(`Jimaku has no subtitles for "${title}"${which}.${manual}`, 8000);
             }
         } catch (error) {
             asbError('subtitle/jimaku', 'Jimaku lookup failed', error);
+            this._notify(`Jimaku search failed: ${error instanceof Error ? error.message : String(error)}`, 8000);
+        } finally {
+            this._jimakuAutoLoadInFlight = false;
+        }
+    }
+
+    private async _loadNextJimakuFile(loaded: NonNullable<typeof this._jimakuLoaded>, syncWithAsbplayerId?: string) {
+        if (loaded.files.length < 2) {
+            this._notify(`This is the only Jimaku file for this episode: ${loaded.files[0]?.name ?? ''}`);
+            return;
         }
 
-        await openSearch();
+        const index = (loaded.index + 1) % loaded.files.length;
+        const file = loaded.files[index];
+        if (!(await this._loadJimakuFile(file, syncWithAsbplayerId))) return;
+
+        loaded.index = index;
+        this._notify(`Jimaku ${index + 1}/${loaded.files.length}: ${file.name}`, 5000);
+        // Switching files is a deliberate choice, so later episodes should use this release
+        await this._rememberJimakuShow(loaded.keys, loaded.entry, fileTemplate(file.name));
+    }
+
+    private _loadJimakuFile(file: JimakuFile, syncWithAsbplayerId?: string) {
+        const extension = file.name.toLowerCase().endsWith('.ass') ? 'ass' : 'srt';
+        const name = file.name.replace(/\.(srt|ass)$/i, '');
+        return this._syncDataArray([{ id: file.url, url: file.url, label: file.name, extension, name }], {
+            isNewSource: true,
+            syncWithAsbplayerId,
+        });
+    }
+
+    private async _rememberJimakuShow(
+        keys: string[],
+        entry: { id: number; name: string },
+        template: string | undefined
+    ) {
+        await globalStateProvider
+            .updateWithLocking('onlineSubtitleSourceConfig', (config) => {
+                for (const key of keys) {
+                    const existing = config.jimakuShowMappings?.[key];
+                    config.jimakuShowMappings = upsertShowMapping(config.jimakuShowMappings, key, {
+                        entryId: entry.id,
+                        entryName: entry.name,
+                        // A guessed file doesn't replace a release the user chose themselves
+                        fileTemplate: template ?? (existing?.entryId === entry.id ? existing.fileTemplate : undefined),
+                    });
+                }
+                return true;
+            })
+            .catch((error) => asbError('subtitle/jimaku', 'Failed to remember Jimaku show', error));
     }
 
     private async _loadJimakuResult(
         result: Extract<JimakuAutoFindResult, { status: 'found' }>,
         syncWithAsbplayerId?: string
     ): Promise<boolean> {
-        const { file, entry, key, confident } = result;
-        const extension = file.name.toLowerCase().endsWith('.ass') ? 'ass' : 'srt';
-        const name = file.name.replace(/\.(srt|ass)$/i, '');
-        const loaded = await this._syncDataArray([{ id: file.url, url: file.url, label: file.name, extension, name }], {
-            isNewSource: true,
-            syncWithAsbplayerId,
-        });
+        const { file, files, entry, keys, confident } = result;
+        if (!(await this._loadJimakuFile(file, syncWithAsbplayerId))) return false;
 
-        if (!loaded) return false;
+        this._jimakuLoaded = { location: window.location.href, files, index: 0, entry, keys };
+        const otherCount = files.length - 1;
+        const others =
+            otherCount > 0 ? ` (Alt+Shift+J again for ${otherCount} other file${otherCount > 1 ? 's' : ''})` : '';
+        this._notify(`Jimaku: ${file.name}${others}`, otherCount > 0 ? 6000 : 3000);
 
-        this._jimakuLoadedLocation = window.location.href;
-        this._context.subtitleController.notification({
-            text: confident ? `Jimaku: ${file.name}` : `Jimaku (best guess): ${file.name}`,
-            autoHideDuration: confident ? 3000 : 6000,
-        });
-
-        // Remember the show so future episodes skip the search. A guessed file doesn't replace
-        // a release the user chose themselves.
-        await globalStateProvider
-            .updateWithLocking('onlineSubtitleSourceConfig', (config) => {
-                const existing = config.jimakuShowMappings?.[key];
-                config.jimakuShowMappings = upsertShowMapping(config.jimakuShowMappings, key, {
-                    entryId: entry.id,
-                    entryName: entry.name,
-                    fileTemplate: confident ? fileTemplate(file.name) : existing?.fileTemplate,
-                });
-                return true;
-            })
-            .catch((error) => asbError('subtitle/jimaku', 'Failed to remember Jimaku show', error));
-
+        // Remember the show so future episodes skip the search
+        await this._rememberJimakuShow(keys, entry, confident ? fileTemplate(file.name) : undefined);
         return true;
     }
 

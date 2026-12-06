@@ -26,6 +26,7 @@ import AckTabsHandler from '@/handlers/asbplayerv2/ack-tabs-handler';
 import OpenExtensionShortcutsHandler from '@/handlers/asbplayerv2/open-extension-shortcuts-handler';
 import ExtensionCommandsHandler from '@/handlers/asbplayerv2/extension-commands-handler';
 import OpenAsbplayerSettingsHandler from '@/handlers/video/open-asbplayer-settings-handler';
+import GetTabTitleHandler from '@/handlers/video/get-tab-title-handler';
 import CaptureVisibleTabHandler from '@/handlers/foreground/capture-visible-tab-handler';
 import CopyToClipboardHandler from '@/handlers/video/copy-to-clipboard-handler';
 import SettingsUpdatedHandler from '@/handlers/asbplayerv2/settings-updated-handler';
@@ -207,6 +208,7 @@ export default defineBackground(() => {
         new OpenStatisticsHandler(tabRegistry),
         new OpenStatisticsOverlayHandler(tabRegistry),
         new OpenAsbplayerSettingsHandler(),
+        new GetTabTitleHandler(),
         new CopyToClipboardHandler(),
         new EncodeMp3Handler(),
         new DictionaryHandler(dictionaryDB, tabRegistry),

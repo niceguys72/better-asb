@@ -19,9 +19,10 @@
 
 - **Automatic loading.** When an episode starts, better-asb works out the show, season and episode from the page, finds the matching subtitle file on Jimaku and loads it. A short "Jimaku: <file name>" message appears on the video.
 - **It remembers your choices.** The first time you pick a show and a subtitle file, better-asb remembers both. Later episodes use the same Jimaku entry and the same release (for example, the same subtitle group's files) without searching.
-- **One shortcut when it isn't sure.** If the match isn't clear, nothing is loaded and the site behaves as normal. Press **Alt+Shift+J** (or use the **Load subtitles from Jimaku** button in the extension popup or the **Load from Jimaku** button in the side panel). A clear match loads straight away. Otherwise the Jimaku search opens with the search already run and the likely file at the top, marked **Suggested**. Clicking a file loads it, with no OK button to press afterwards.
-- **Better search terms.** Searches use only the show's name, without the episode title or the site's name, so you no longer need to edit the search term.
-- **Easy to correct.** Press Alt+Shift+J again on the same episode to choose a different file. Your new choice becomes the one remembered for that show.
+- **One shortcut, no windows.** If nothing loaded by itself, press **Alt+Shift+J** (or use the **Load subtitles from Jimaku** button in the extension popup, or **Load from Jimaku** in the side panel). It loads the best match it can find without opening any window, and a message on the video says what happened.
+- **Press again to switch files.** If Jimaku has several subtitle files for the episode, pressing Alt+Shift+J again loads the next one. The one you settle on is remembered for the rest of the show.
+- **Better search terms.** Searches use only the show's name, without the episode title or the site's name. Dotted file-style names such as `The.Ramparts.of.Ice.S02E05` are understood, and the tab's title and the page heading are tried too.
+- **API key in the popup.** Enter your Jimaku API key by clicking the extension's icon.
 
 ## Setup guide
 
@@ -60,12 +61,10 @@ Keep the `better-asb` folder where it is. Chrome loads the extension from that f
 ### 4. Connect Jimaku (once)
 
 1. Create a free account on [jimaku.cc](https://jimaku.cc), then copy your API key from [your account page](https://jimaku.cc/account).
-2. Open an episode on your streaming site and press **Alt+Shift+J**.
-3. In the window that opens, paste your API key into the **Jimaku API key** field. It's saved automatically.
-4. Click in the search box and press **Enter** to search, then click the show and the subtitle file you want.
-5. Check that **Load subtitles automatically when an episode starts** is switched on. It's on by default.
+2. Click the better-asb icon in Chrome's toolbar. Paste your key into the **Jimaku API key** field at the top and click **Done**. It's saved straight away.
+3. Make sure **Auto-load** is switched on in the same place. It's on by default.
 
-From now on, opening the next episode of that show loads its subtitles automatically.
+That's it. Open an episode and its subtitles load by themselves. If they don't, press **Alt+Shift+J**.
 
 ### 5. Everyday use
 
@@ -73,9 +72,10 @@ From now on, opening the next episode of that show loads its subtitles automatic
 | --- | --- |
 | Watch with Japanese subtitles | Open the episode. Subtitles load by themselves. |
 | Load subtitles when nothing loaded | Press **Alt+Shift+J**, or use the popup or side panel button. |
-| Swap to a different subtitle file | Press **Alt+Shift+J** again on the same episode and pick another file. |
-| Turn automatic loading off | Press Alt+Shift+J and switch off **Load subtitles automatically…** |
-| Use asbplayer's normal subtitle picker | Use **Ctrl+Shift+F** or **Load subtitles** as before. |
+| Swap to a different subtitle file | Press **Alt+Shift+J** again on the same episode. Each press loads the next file. |
+| Turn automatic loading off | Click the extension icon and switch off **Auto-load**. |
+| Change your API key | Click the extension icon and click **Change key**. |
+| Search Jimaku yourself | Use **Ctrl+Shift+F** (or **Load subtitles**), then **Search online subtitles**. |
 
 To change the shortcut, open `chrome://extensions/shortcuts` and find **Load Japanese subtitles for this episode from Jimaku**.
 
@@ -92,9 +92,10 @@ Then open `chrome://extensions` and click the **reload** (circular arrow) icon o
 
 ### Troubleshooting
 
-- **Nothing loads automatically.** Automatic loading only runs when the page title includes an episode number, or for shows you've already loaded from Jimaku. Press Alt+Shift+J the first time you watch a show. Also check that your API key is saved and the automatic loading switch is on.
-- **The wrong show or file was loaded.** Press Alt+Shift+J, press the back arrow next to the show's name to see the other search results, and pick the right one. better-asb remembers the correction.
-- **A later season loads season 1's subtitles.** Jimaku lists each season as its own entry. Press Alt+Shift+J and choose the entry for the right season once.
+- **Nothing loads automatically.** Automatic loading only runs when the page shows an episode number, or for shows you've already loaded from Jimaku. Press Alt+Shift+J the first time you watch a show. Also check in the popup that your key is saved and **Auto-load** is on.
+- **"Couldn't find … on Jimaku".** The message shows the name that was searched. Search for the show yourself with Ctrl+Shift+F → **Search online subtitles** and pick it once; it's remembered for later episodes.
+- **The wrong file was loaded.** Press Alt+Shift+J again to step through the other files for the episode.
+- **The wrong show or season was loaded.** Use Ctrl+Shift+F → **Search online subtitles**, press the back arrow next to the show's name and pick the right entry. better-asb remembers the correction.
 - **`pnpm install` complains about the Node version.** Install Node.js 24 or newer and open a new terminal.
 - **Alt+Shift+J does nothing.** Another extension may already use that shortcut. Set a different one at `chrome://extensions/shortcuts`.
 
