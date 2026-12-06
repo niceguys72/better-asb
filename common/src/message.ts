@@ -812,6 +812,10 @@ export interface EditKeyboardShortcutsMessage extends Message {
     readonly command: 'edit-keyboard-shortcuts';
 }
 
+export interface GetTabTitleMessage extends Message {
+    readonly command: 'get-tab-title';
+}
+
 export interface OpenAsbplayerSettingsMessage extends Message {
     readonly command: 'open-asbplayer-settings';
     readonly tutorial?: boolean;

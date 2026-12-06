@@ -7,6 +7,7 @@ import type {
     ToggleVideoSelectMessage,
 } from '@project/common';
 import SubtitlesIcon from '@mui/icons-material/Subtitles';
+import JimakuPopupSettings from '@/ui/components/JimakuPopupSettings';
 import type { AsbplayerSettings, Profile } from '@project/common/settings';
 import { chromeCommandBindsToKeyBinds, dictionaryTrackEnabled } from '@project/common/settings';
 import SettingsForm from '@project/common/components/SettingsForm';
@@ -303,6 +304,8 @@ const Popup = ({
                         />
                     </ButtonGroup>
                 </Stack>
+
+                <JimakuPopupSettings shortcut={commands?.['load-jimaku-subtitles']} />
 
                 <Box
                     sx={{
