@@ -1,0 +1,60 @@
+# Builds the Chrome extension and publishes it as a GitHub release with
+# better-asb-chrome.zip attached, which the README's download link points to.
+#
+# Run it from the Actions tab: "Release better-asb" → "Run workflow".
+
+name: Release better-asb
+
+on:
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: 'Release tag (leave blank for better-asb-v<run number>)'
+                type: string
+                default: ''
+
+permissions: {}
+
+jobs:
+    release:
+        name: Build and publish release
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Setup Node.js and pnpm
+              uses: ./.github/actions/setup-node-pnpm
+
+            - run: pnpm install --frozen-lockfile --filter @project/extension --filter @project/common --filter @project/client --filter @project/ffmpeg --filter loc
+
+            - name: Build Chrome extension
+              run: pnpm --filter @project/extension run build
+
+            - name: Zip
+              run: |
+                  set -euo pipefail
+                  cd extension/.output/chrome-mv3
+                  zip -qr "$GITHUB_WORKSPACE/better-asb-chrome.zip" .
+
+            - name: Publish release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ inputs.tag || format('better-asb-v{0}', github.run_number) }}
+              run: |
+                  set -euo pipefail
+                  cat > notes.md <<'NOTES'
+                  ## Install or update
+
+                  1. Download **better-asb-chrome.zip** below and unzip it into a folder you'll keep (when updating, unzip over the old files).
+                  2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the folder with `manifest.json`. When updating, click the reload icon on the better-asb card instead.
+                  3. Click the extension's icon and paste your [Jimaku API key](https://jimaku.cc/account) (first time only).
+
+                  Full guide: [README](https://github.com/niceguys72/better-asb#setup-guide).
+                  NOTES
+                  gh release create "$TAG" better-asb-chrome.zip \
+                      --target "$GITHUB_SHA" \
+                      --title "$TAG" \
+                      --notes-file notes.md \
+                      --generate-notes
