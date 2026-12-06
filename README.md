@@ -26,39 +26,25 @@
 
 ## Setup guide
 
-### 1. Install the tools (once)
+You don't need any developer tools. Download the ready-made extension and load it into Chrome.
 
-You need these on your computer:
+### 1. Download
 
-- [Git](https://git-scm.com/downloads)
-- [Node.js](https://nodejs.org/) **version 24 or newer**. Check with `node -v`.
-- **pnpm version 11**. Install it with:
+Download **[better-asb-chrome.zip](https://github.com/niceguys72/better-asb/releases/latest/download/better-asb-chrome.zip)** from the [latest release](https://github.com/niceguys72/better-asb/releases/latest).
 
-    ```bash
-    npm install -g pnpm@11
-    ```
+Unzip it into a folder you'll keep, for example `Documents/better-asb`. Chrome loads the extension from this folder every time it starts, so don't delete or move it.
 
-### 2. Download and build the extension
-
-```bash
-git clone https://github.com/niceguys72/better-asb.git
-cd better-asb
-pnpm install
-pnpm --filter @project/extension run build
-```
-
-The build takes about a minute. The finished extension is in the folder `extension/.output/chrome-mv3`.
-
-### 3. Load it into Chrome
+### 2. Load it into Chrome
 
 1. If you have the official asbplayer from the Chrome Web Store, turn it off first: open `chrome://extensions` and switch asbplayer off. better-asb uses the same extension ID, so having both on at once causes conflicts.
 2. On `chrome://extensions`, turn on **Developer mode** (top right).
-3. Click **Load unpacked** and choose the `extension/.output/chrome-mv3` folder inside your `better-asb` folder.
-4. Optional: click the puzzle-piece icon in Chrome's toolbar and pin better-asb so its popup is one click away.
+3. Click **Load unpacked** and choose the folder you unzipped into: the one that contains `manifest.json`.
+4. Click the puzzle-piece icon in Chrome's toolbar and pin better-asb, so its popup is one click away.
+5. Open `chrome://extensions/shortcuts` and check that **Load Japanese subtitles for this episode from Jimaku** is set to **Alt+Shift+J**. If it's blank, click the pencil and press Alt+Shift+J.
 
-Keep the `better-asb` folder where it is. Chrome loads the extension from that folder each time it starts.
+Chrome may show a "Disable developer mode extensions" message when it starts. Click the X to dismiss it; the extension keeps working.
 
-### 4. Connect Jimaku (once)
+### 3. Connect Jimaku (once)
 
 1. Create a free account on [jimaku.cc](https://jimaku.cc), then copy your API key from [your account page](https://jimaku.cc/account).
 2. Click the better-asb icon in Chrome's toolbar. Paste your key into the **Jimaku API key** field at the top and click **Done**. It's saved straight away.
@@ -66,7 +52,7 @@ Keep the `better-asb` folder where it is. Chrome loads the extension from that f
 
 That's it. Open an episode and its subtitles load by themselves. If they don't, press **Alt+Shift+J**.
 
-### 5. Everyday use
+### 4. Everyday use
 
 | You want to… | Do this |
 | --- | --- |
@@ -79,16 +65,13 @@ That's it. Open an episode and its subtitles load by themselves. If they don't, 
 
 To change the shortcut, open `chrome://extensions/shortcuts` and find **Load Japanese subtitles for this episode from Jimaku**.
 
-### 6. Updating
+### Updating
 
-```bash
-cd better-asb
-git pull
-pnpm install
-pnpm --filter @project/extension run build
-```
+1. Download the newest `better-asb-chrome.zip` from the [latest release](https://github.com/niceguys72/better-asb/releases/latest).
+2. Unzip it into the same folder as before, replacing the old files.
+3. Open `chrome://extensions` and click the **reload** (circular arrow) icon on the better-asb card.
 
-Then open `chrome://extensions` and click the **reload** (circular arrow) icon on the better-asb card.
+Your API key, settings and remembered shows are kept.
 
 ### Troubleshooting
 
@@ -96,12 +79,20 @@ Then open `chrome://extensions` and click the **reload** (circular arrow) icon o
 - **"Couldn't find … on Jimaku".** The message shows the name that was searched. Search for the show yourself with Ctrl+Shift+F → **Search online subtitles** and pick it once; it's remembered for later episodes.
 - **The wrong file was loaded.** Press Alt+Shift+J again to step through the other files for the episode.
 - **The wrong show or season was loaded.** Use Ctrl+Shift+F → **Search online subtitles**, press the back arrow next to the show's name and pick the right entry. better-asb remembers the correction.
-- **`pnpm install` complains about the Node version.** Install Node.js 24 or newer and open a new terminal.
 - **Alt+Shift+J does nothing.** Another extension may already use that shortcut. Set a different one at `chrome://extensions/shortcuts`.
 
-### Building for Firefox
+### Building from source (optional)
 
-Run `pnpm --filter @project/extension run build:firefox` instead. The output goes to `extension/.output/firefox-mv2`; load it from `about:debugging#/runtime/this-firefox` with **Load Temporary Add-on**. The Firefox build hasn't been tested with the Jimaku changes.
+Only needed if you want to change the code. You need [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org/) 24 or newer, and pnpm 11 (`npm install -g pnpm@11`).
+
+```bash
+git clone https://github.com/niceguys72/better-asb.git
+cd better-asb
+pnpm install
+pnpm --filter @project/extension run build
+```
+
+The built extension is in `extension/.output/chrome-mv3`; load that folder with **Load unpacked**. For Firefox, run `pnpm --filter @project/extension run build:firefox` instead and load `extension/.output/firefox-mv2` from `about:debugging#/runtime/this-firefox` with **Load Temporary Add-on**. The Firefox build hasn't been tested with the Jimaku changes.
 
 ---
 
