@@ -86,9 +86,56 @@ try {
     context.on('page', (page) => page.on('pageerror', (error) => errors.push(error.message)));
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
     const id = new URL(worker.url()).host;
+    // A real fresh installation must open the guided setup without the user finding a popup button.
+    const welcomeDeadline = Date.now() + 10000;
+    let welcome;
+    while (!welcome && Date.now() < welcomeDeadline) {
+        welcome = context.pages().find((p) => p.url().includes('/mining-setup.html?welcome=1'));
+        if (!welcome) await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(welcome, 'Fresh installation should open the setup walkthrough');
+    await welcome.locator('#save:not([disabled])').waitFor({ state: 'attached' });
+    assert.equal(await welcome.locator('#jimaku-section').isVisible(), true);
+    assert.equal(await welcome.locator('#dictionary-section').isVisible(), false);
+    await Promise.all([welcome.waitForEvent('close'), welcome.locator('#skip-setup').click()]);
+    assert.equal(welcome.isClosed(), true, 'Skip setup should close the welcome tab');
+    welcome = await context.newPage();
+    await welcome.goto(`chrome-extension://${id}/mining-setup.html?welcome=1`);
+    await welcome.locator('#save:not([disabled])').waitFor({ state: 'attached' });
+    await welcome.evaluate(async () => {
+        await chrome.storage.local.set({
+            onlineSubtitleSourceConfig: {
+                jimakuApiKey: '',
+                jimakuSearchCategory: 'anime',
+                jimakuRecentWorks: ['keep-this-choice'],
+                jimakuShowMappings: { remembered: 1 },
+                jimakuAutoLoad: true,
+            },
+        });
+    });
+    await welcome.locator('#jimaku-key').fill('test-key');
+    await welcome.locator('#setup-next').click();
+    await welcome.locator('#dictionary-section').waitFor();
+    const jimaku = await welcome.evaluate(
+        async () => (await chrome.storage.local.get('onlineSubtitleSourceConfig')).onlineSubtitleSourceConfig
+    );
+    assert.equal(jimaku.jimakuApiKey, 'test-key');
+    assert.deepEqual(jimaku.jimakuRecentWorks, ['keep-this-choice']);
+    assert.deepEqual(jimaku.jimakuShowMappings, { remembered: 1 });
+    assert.match(await welcome.locator('#dictionaries').textContent(), /No dictionaries installed/);
+    await welcome.locator('#skip-step').click();
+    await welcome.locator('#anki-section').waitFor();
+    assert.match(await welcome.locator('#anki-section').textContent(), /2055492159/);
+    await welcome.locator('#anki-enabled').check();
+    await welcome.locator('#skip-step').click();
+    await welcome.locator('#lookup-section').waitFor();
+    await welcome.getByText(/Dictionary status: No dictionaries installed/).waitFor();
+    await Promise.all([welcome.waitForEvent('close'), welcome.locator('#setup-next').click()]);
+    assert.equal(welcome.isClosed(), true, 'Finish should close the walkthrough');
     const page = await context.newPage();
     await page.goto(`chrome-extension://${id}/mining-setup.html`);
     await page.locator('#save:not([disabled])').waitFor();
+    assert.equal(await page.locator('#anki-enabled').isChecked(), false, 'Skipping Anki leaves unsaved settings alone');
     assert.match(await page.locator('#status').textContent(), /ready/);
     const exported = process.env.YOMITAN_SETTINGS_TEST_FILE
         ? JSON.parse(fs.readFileSync(process.env.YOMITAN_SETTINGS_TEST_FILE, 'utf8'))
@@ -231,8 +278,26 @@ try {
     assert.match(notes[0].fields['Sentence No word'], /\. \. \./);
     assert.equal(notes[0].deckName, 'Test vocabulary');
     assert.deepEqual(errors, []);
+    const closing = await context.newPage();
+    await closing.goto(`chrome-extension://${id}/mining-setup.html?welcome=1`);
+    await closing.locator('#save:not([disabled])').waitFor({ state: 'attached' });
+    await closing.locator('[data-go-step="anki"]').click();
+    await closing.locator('#tags').fill('unsaved-onboarding-draft');
+    let closePrompts = 0;
+    closing.on('dialog', async (dialog) => {
+        closePrompts++;
+        await dialog.dismiss();
+    });
+    await Promise.all([closing.waitForEvent('close'), closing.locator('#skip-setup').click()]);
+    assert.equal(closing.isClosed(), true);
+    assert.equal(closePrompts, 0, 'Skipping must not trap users in an unsaved-changes prompt');
+    const savedTags = await page.evaluate(async () => {
+        const { result } = await chrome.runtime.sendMessage({ action: 'optionsGetFull' });
+        return result.profiles[result.profileCurrent].options.anki.tags;
+    });
+    assert.equal(savedTags.includes('unsaved-onboarding-draft'), false);
     console.log(
-        'PASS: extension startup, settings import, custom field preservation, Anki connection, dictionary import, Shift-hover selection, definition popup, rendered Anki note.'
+        'PASS: first-install walkthrough, skip/finish, Jimaku settings preservation, dictionary/Anki guidance, settings import, Shift-hover lookup, and rendered Anki note.'
     );
     if (process.env.MINING_SCREENSHOT) await video.screenshot({ path: process.env.MINING_SCREENSHOT });
 } finally {

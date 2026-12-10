@@ -26,6 +26,8 @@
 
 ## Setup guide
 
+On a fresh install, better-asb opens a walkthrough for the Jimaku key, dictionaries, Anki, and the first word lookup. Skip any step, skip the whole walkthrough, or close the tab. To reopen it later, choose **Dictionary & Anki setup → Setup walkthrough**.
+
 You don't need any developer tools. Download the ready-made extension and load it into Chrome.
 
 ### 1. Download

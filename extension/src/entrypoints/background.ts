@@ -132,6 +132,8 @@ export default defineBackground(() => {
         }
 
         if (details.reason === browser.runtime.OnInstalledReason.INSTALL) {
+            // Open setup before localization/network work, so an offline first run still gets guidance.
+            void browser.tabs.create({ url: browser.runtime.getURL('/mining-setup.html?welcome=1'), active: true });
             const supportedLanguages = await fetchSupportedLanguages();
 
             await settings.set({ language: toAppLanguage(browser.i18n.getUILanguage(), supportedLanguages) });
@@ -148,8 +150,6 @@ export default defineBackground(() => {
                     subtitlesWidth: 100,
                 });
             }
-
-            void browser.tabs.create({ url: browser.runtime.getURL('/ftue-ui.html'), active: true });
         }
     };
 
@@ -161,7 +161,10 @@ export default defineBackground(() => {
         void enqueueUpdateAlert();
     };
 
-    browser.runtime.onInstalled.addListener((details) => void installListener(details));
+    browser.runtime.onInstalled.addListener(
+        (details) =>
+            void installListener(details).catch((error) => asbError('install', 'Failed to initialize settings:', error))
+    );
     browser.runtime.onInstalled.addListener((details) => void updateListener(details));
     browser.runtime.onStartup.addListener(() => void startListener());
 

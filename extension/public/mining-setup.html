@@ -9,17 +9,35 @@
     </head>
     <body>
         <header>
-            <a href="#">better-asb<span> / study setup</span></a
-            ><a href="/settings.html" target="_blank">Advanced dictionary settings ↗</a>
+            <a href="#">better-asb<span> / study setup</span></a>
+            <nav>
+                <a id="restart-setup" href="/mining-setup.html?welcome=1">Setup walkthrough</a> ·
+                <a href="/settings.html" target="_blank">Advanced dictionary settings ↗</a>
+            </nav>
         </header>
         <main>
             <div class="intro">
                 <span class="eyebrow">WATCH → UNDERSTAND → REMEMBER</span>
-                <h1>Your subtitles. Your dictionary.<br />Your next Anki card.</h1>
-                <p>
+                <h1 id="intro-title" tabindex="-1">Your subtitles. Your dictionary.<br />Your next Anki card.</h1>
+                <p id="intro-description">
                     Subtitles load automatically. Hold Shift over a word to look it up, then use the + button in its
                     dictionary popup to save it.
                 </p>
+            </div>
+            <div id="onboarding" hidden>
+                <div class="welcome-top">
+                    <p>
+                        You can skip any step or close this tab. Reopen setup from the extension popup whenever you
+                        like.
+                    </p>
+                    <button id="skip-setup" type="button">Skip setup</button>
+                </div>
+                <nav class="setup-steps" aria-label="Setup steps">
+                    <button type="button" data-go-step="jimaku">1 · Jimaku</button>
+                    <button type="button" data-go-step="dictionary">2 · Dictionaries</button>
+                    <button type="button" data-go-step="anki">3 · Anki</button>
+                    <button type="button" data-go-step="try">4 · Try it</button>
+                </nav>
             </div>
             <div id="status" role="status" aria-live="polite">Starting dictionary engine…</div>
             <div class="toolbar">
@@ -34,7 +52,29 @@
             <p id="dirty" class="hint" aria-live="polite">Changes stay on this page until you save.</p>
             <div class="grid">
                 <div>
-                    <section>
+                    <section data-setup-step="jimaku" id="jimaku-section">
+                        <div class="step">AUTOMATIC SUBTITLES</div>
+                        <h2>Connect Jimaku once.</h2>
+                        <p>
+                            Get a free API key from your
+                            <a href="https://jimaku.cc/account" target="_blank" rel="noopener noreferrer"
+                                >Jimaku account page ↗</a
+                            >, then paste it here. better-asb will find and load Japanese subtitles when an episode
+                            starts.
+                        </p>
+                        <label>Jimaku API key<input id="jimaku-key" type="password" autocomplete="off" /></label>
+                        <label class="check"
+                            ><input id="jimaku-auto" type="checkbox" checked /> Automatically load subtitles when an
+                            episode starts</label
+                        >
+                        <button id="save-jimaku" type="button">Save Jimaku settings</button>
+                        <p id="jimaku-status" role="status" aria-live="polite"></p>
+                        <p class="hint">
+                            Prefer your own subtitle files? Skip this step. You can also add or change the key in the
+                            extension popup.
+                        </p>
+                    </section>
+                    <section data-setup-step="try" id="lookup-section">
                         <div class="step">01 · LOOK UP</div>
                         <h2>Shift, hover, understand.</h2>
                         <label class="check"><input id="enabled" type="checkbox" /> Enable dictionary lookup</label>
@@ -72,26 +112,61 @@
                             >
                         </div>
                     </section>
-                    <section>
+                    <section data-setup-step="dictionary" id="dictionary-section">
                         <div class="step">02 · DICTIONARIES</div>
                         <h2>Bring your definitions.</h2>
                         <p id="dictionaries">Checking installed dictionaries…</p>
+                        <p>
+                            <strong>Word lookup needs a dictionary.</strong> Import and enable at least one term
+                            dictionary ZIP. If you already use Yomitan, you can also import your settings above.
+                        </p>
                         <a class="button" href="/settings.html#!dictionaries" target="_blank"
                             >Import dictionary ZIPs ↗</a
                         ><button id="refresh" type="button">Refresh status</button>
                         <p class="hint">
-                            Settings exports contain preferences, not dictionary data. Import your Yomitan dictionary
-                            ZIPs once into better-asb, and enable them for this profile. The standalone Yomitan
-                            extension is no longer required.
+                            Need a dictionary? See
+                            <a
+                                href="https://yomitan.wiki/dictionaries/#japanese"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                >Yomitan's recommended Japanese dictionaries ↗</a
+                            >.
+                        </p>
+                        <p class="hint">
+                            A Yomitan settings export contains preferences. Definitions come from the dictionary ZIPs
+                            you enable in better-asb.
                         </p>
                     </section>
-                    <section>
+                    <section data-setup-step="anki" id="anki-section">
                         <div class="step">03 · CONNECT ANKI</div>
                         <h2>Choose where words go.</h2>
                         <p>
                             Open Anki with AnkiConnect installed, then test the connection. No cards are created during
                             setup.
                         </p>
+                        <ol>
+                            <li>
+                                Install
+                                <a href="https://apps.ankiweb.net/" target="_blank" rel="noopener noreferrer"
+                                    >Anki desktop ↗</a
+                                >
+                                if needed.
+                            </li>
+                            <li>
+                                In Anki, open <strong>Tools → Add-ons → Get Add-ons</strong>, paste
+                                <strong>2055492159</strong> to install
+                                <a
+                                    href="https://ankiweb.net/shared/info/2055492159"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    >AnkiConnect ↗</a
+                                >, then restart Anki.
+                            </li>
+                            <li>
+                                Leave Anki open. Test the connection below, choose a deck and note type, then load and
+                                map its fields. Check <strong>Enable Anki cards</strong> and save when ready.
+                            </li>
+                        </ol>
                         <label class="check"
                             ><input id="anki-enabled" type="checkbox" /> Enable Anki cards in the dictionary
                             popup</label
@@ -118,7 +193,7 @@
                     </section>
                 </div>
                 <div>
-                    <section class="sticky">
+                    <section class="sticky" data-setup-step="anki">
                         <div class="step">04 · MAKE IT YOURS</div>
                         <h2>Build your card visually.</h2>
                         <p>
@@ -143,6 +218,12 @@
                         >
                     </section>
                 </div>
+            </div>
+            <div id="welcome-summary" hidden role="status" aria-live="polite"></div>
+            <div id="onboarding-actions" class="toolbar" hidden>
+                <button id="setup-back" type="button">Back</button>
+                <button id="skip-step" type="button">Skip this step</button>
+                <button id="setup-next" class="primary" type="button">Continue</button>
             </div>
             <footer>
                 Everything is saved locally in this extension. Importing settings replaces dictionary profiles after you

@@ -1,5 +1,6 @@
 import { OptionsUtil } from '../data/options-util.js';
 import { fieldChoices, previewField, reconcileFields, settingsFromExport } from './model.js';
+import { initializeJimaku, initializeWalkthrough, welcomeMode } from './onboarding.js';
 
 const $ = (id) => document.getElementById(id);
 let options;
@@ -208,13 +209,25 @@ bind('model', 'input', () => {
     warnFields();
     markDirty();
 });
-bind('refresh', 'click', async () => {
+async function refreshSetup() {
     if (!dirty) {
         options = await api('optionsGetFull');
         render();
+    } else {
+        // Dictionary import happens in the advanced settings tab. Preserve newly added
+        // dictionary configurations while keeping the user's staged card/profile edits.
+        const saved = await api('optionsGetFull');
+        const installed = new Set((await api('getDictionaryInfo')).map((d) => d.title));
+        const savedProfile = saved.profiles.find((p) => p.name === options.profiles[options.profileCurrent].name);
+        for (const dictionary of savedProfile?.options.dictionaries ?? []) {
+            if (installed.has(dictionary.name) && !profile().dictionaries.some((d) => d.name === dictionary.name)) {
+                profile().dictionaries.push(structuredClone(dictionary));
+            }
+        }
     }
     await dictionaries();
-});
+}
+bind('refresh', 'click', refreshSetup);
 bind('connect', 'click', async () => {
     $('connect').disabled = true;
     $('connection').textContent = 'Connecting…';
@@ -265,7 +278,7 @@ bind('import', 'change', async (event) => {
         event.target.value = '';
     }
 });
-bind('save', 'click', async () => {
+async function saveSettings() {
     $('save').disabled = true;
     try {
         if (profile().anki.enable && !profile().anki.cardFormats.some((f) => f.deck && f.model)) {
@@ -304,7 +317,8 @@ bind('save', 'click', async () => {
     } finally {
         $('save').disabled = false;
     }
-});
+}
+bind('save', 'click', saveSettings);
 bind('export', 'click', () => {
     const url = URL.createObjectURL(
         new Blob([JSON.stringify({ version: 0, options }, null, 2)], { type: 'application/json' })
@@ -337,18 +351,29 @@ async function demo(event) {
 bind('demo-word', 'pointerenter', demo);
 bind('demo-word', 'pointermove', demo);
 window.addEventListener('beforeunload', (event) => {
-    if (dirty) {
+    if (dirty && !welcomeMode) {
         event.preventDefault();
         event.returnValue = '';
     }
 });
 try {
+    const saveJimaku = await initializeJimaku();
+    initializeWalkthrough({
+        save: saveSettings,
+        saveJimaku,
+        isDirty: () => dirty,
+        refresh: refreshSetup,
+        report: status,
+    });
     await util.prepare();
     options = await api('optionsGetFull');
     render();
     await dictionaries();
     $('save').disabled = false;
     status('Dictionary engine ready. Import your Yomitan settings or configure a profile below.');
+    window.addEventListener('focus', () => {
+        if (welcomeMode) void refreshSetup().catch((error) => status(error.message, true));
+    });
 } catch (error) {
     status(error.message, true);
 }

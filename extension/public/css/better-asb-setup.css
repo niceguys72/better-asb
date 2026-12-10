@@ -9,6 +9,54 @@
     color-scheme: light;
     line-height: 1.55;
 }
+[hidden] {
+    display: none !important;
+}
+.welcome-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+.welcome-top p {
+    font-size: 13px;
+    color: #617286;
+}
+.welcome-top button {
+    flex-shrink: 0;
+}
+.setup-steps {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 20px 0;
+}
+.setup-steps [aria-current='step'] {
+    background: #21644f;
+    border-color: #21644f;
+    color: white;
+}
+.welcome-mode .grid {
+    display: block;
+    max-width: 820px;
+}
+.welcome-mode .sticky {
+    position: static;
+}
+#onboarding-actions {
+    max-width: 820px;
+    margin-bottom: 25px;
+}
+#welcome-summary {
+    max-width: 820px;
+    background: #e3efe9;
+    padding: 18px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+}
+.welcome-mode #intro-title {
+    outline: none;
+}
 * {
     box-sizing: border-box;
 }
