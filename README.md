@@ -4,16 +4,18 @@
 
 <div align="center">
 
-[![GitHub Workflow Status (with event)](https://img.shields.io/github/actions/workflow/status/asbplayer/asbplayer/verify.yml)](https://github.com/asbplayer/asbplayer/actions/workflows/verify.yml)
-[![Github All Releases](https://img.shields.io/github/downloads/asbplayer/asbplayer/total.svg)](https://github.com/asbplayer/asbplayer/releases)
-[![GitHub License](https://img.shields.io/github/license/asbplayer/asbplayer)](LICENSE)
+[![GitHub Workflow Status (with event)](https://img.shields.io/github/actions/workflow/status/niceguys72/better-asb/verify.yml)](https://github.com/niceguys72/better-asb/actions/workflows/verify.yml)
+[![Github All Releases](https://img.shields.io/github/downloads/niceguys72/better-asb/total.svg)](https://github.com/niceguys72/better-asb/releases)
+[![GitHub License](https://img.shields.io/github/license/niceguys72/better-asb)](LICENSE)
 [![Discord](https://img.shields.io/discord/962412001810849814?color=%237785cc)](https://discord.gg/ad7VAQru7m)
 
 </div>
 
 # better-asb
 
-**better-asb** is a fork of [asbplayer](https://github.com/asbplayer/asbplayer) that loads Japanese subtitles from [Jimaku](https://jimaku.cc) by itself. In the original extension, getting Jimaku subtitles onto an episode takes about eight steps: open the extension, open the side panel, load subtitles, search online, enter the API key, fix the search term, pick a file and confirm. In better-asb you set it up once, and after that subtitles load on their own when an episode starts. All of asbplayer's other features work as before.
+**better-asb** combines automatic Japanese subtitles from [Jimaku](https://jimaku.cc), built-in [Yomitan](https://github.com/yomidevs/yomitan) word lookup, and Anki vocabulary cards in a fork of [asbplayer](https://github.com/asbplayer/asbplayer). Set it up once, open an episode, and hold **Shift** over a subtitle word to see its definition. Use the popup's **+** button to save it to your selected Anki deck.
+
+**[Download better-asb v2 for Chrome](https://github.com/niceguys72/better-asb/releases/download/better-asb-v2/better-asb-chrome.zip)** · [Release notes](https://github.com/niceguys72/better-asb/releases/tag/better-asb-v2)
 
 ## What's different from asbplayer
 
@@ -23,6 +25,11 @@
 - **Press again to switch files.** If Jimaku has several subtitle files for the episode, pressing Alt+Shift+J again loads the next one. The one you settle on is remembered for the rest of the show.
 - **Better search terms.** Searches use only the show's name, without the episode title or the site's name. Dotted file-style names such as `The.Ramparts.of.Ice.S02E05` are understood, and the tab's title and the page heading are tried too.
 - **API key in the popup.** Enter your Jimaku API key by clicking the extension's icon.
+- **Guided first install.** A skippable walkthrough covers Jimaku, dictionaries, Anki, and your first lookup. Reopen it from the setup page whenever you need it.
+- **Built-in dictionary lookup.** Hold Shift over selectable subtitle text to highlight a word and open its definition.
+- **Drop dictionaries onto setup.** Drag in dictionary ZIPs or choose files. Imports show progress and enable automatically for the selected profile.
+- **Choose an existing Anki deck.** Connect to Anki to load the full deck and note-type dropdowns.
+- **Visual card setup.** Preview the front and back of the vocabulary card preset, install its note type, and customize the field mappings.
 
 ## Setup guide
 
@@ -46,15 +53,37 @@ Unzip it into a folder you'll keep, for example `Documents/better-asb`. Chrome l
 
 Chrome may show a "Disable developer mode extensions" message when it starts. Click the X to dismiss it; the extension keeps working.
 
-### 3. Connect Jimaku (once)
+### 3. Connect Jimaku
 
 1. Create a free account on [jimaku.cc](https://jimaku.cc), then copy your API key from [your account page](https://jimaku.cc/account).
-2. Click the better-asb icon in Chrome's toolbar. Paste your key into the **Jimaku API key** field at the top and click **Done**. It's saved straight away.
-3. Make sure **Auto-load** is switched on in the same place. It's on by default.
+2. Paste it into **Jimaku API key** in the walkthrough. Leave automatic subtitle loading checked and click **Save & continue**. You can also save the key from the extension popup.
+3. Open an episode. Its subtitles load automatically when a matching file is found. Press **Alt+Shift+J** to retry or cycle through other files.
 
-That's it. Open an episode and its subtitles load by themselves. If they don't, press **Alt+Shift+J**.
+Skip this step if you prefer loading your own subtitle files.
 
-### 4. Everyday use
+### 4. Add a dictionary for word lookup
+
+1. In the walkthrough's **Dictionaries** step, drop your Yomitan dictionary ZIPs onto the drop area, or click **Choose ZIP files**. You can import several files.
+2. Wait for the import to finish. Each dictionary is saved and enabled for the selected profile automatically.
+3. Check that the status shows an enabled dictionary, then continue.
+
+Need a dictionary? See [Yomitan's recommended Japanese dictionaries](https://yomitan.wiki/dictionaries/#japanese).
+
+You can also use **Import Yomitan settings** to bring across your profiles, card mappings, tags, and audio preferences. A settings JSON contains preferences. Import the dictionary ZIPs separately to supply definitions.
+
+### 5. Connect Anki and choose a card layout
+
+1. Open [Anki desktop](https://apps.ankiweb.net/). In **Tools → Add-ons → Get Add-ons**, enter **2055492159** to install [AnkiConnect](https://ankiweb.net/shared/info/2055492159), then restart Anki and leave it open.
+2. In better-asb's **Anki** setup step, click **Test connection & load decks**. The default address is `http://127.0.0.1:8765`. Enter an API key only if you configured one in AnkiConnect.
+3. Choose any existing destination **Deck** from the dropdown.
+4. To use the default vocabulary card design, click **Use this layout in Anki**. It creates a reusable **better-asb Vocabulary** note type with the preset's fields and templates. The front and back previews show the design with example content.
+5. To use your own note type, select it from **Note type**, click **Load this note type’s fields**, and edit the mappings. **Selected Anki note type** in the layout menu previews that model. Resolve any missing-field warning before saving.
+6. Click **Save & enable Anki** or **Save & continue**. A successful connection checks **Enable Anki cards in the dictionary popup** in the pending settings. Saving applies that choice.
+7. Reload an open video tab. Hold **Shift** over a subtitle word, then click its dictionary popup's **+** button to add the vocabulary card to your chosen deck.
+
+The setup connection test reads decks and note types. Card creation happens when you use the dictionary popup. Keep Anki open while adding cards.
+
+### 6. Everyday use
 
 | You want to… | Do this |
 | --- | --- |
@@ -63,6 +92,10 @@ That's it. Open an episode and its subtitles load by themselves. If they don't, 
 | Swap to a different subtitle file | Press **Alt+Shift+J** again on the same episode. Each press loads the next file. |
 | Turn automatic loading off | Click the extension icon and switch off **Auto-load**. |
 | Change your API key | Click the extension icon and click **Change key**. |
+| Look up a word | Hold **Shift** over selectable subtitle text. |
+| Add a word to Anki | Click **+** in the dictionary popup while Anki is open. |
+| Change the destination deck or card layout | Open **Dictionary & Anki setup**, choose your settings, and save. |
+| Reopen the first-install walkthrough | Open **Dictionary & Anki setup → Setup walkthrough**. |
 | Search Jimaku yourself | Use **Ctrl+Shift+F** (or **Load subtitles**), then **Search online subtitles**. |
 
 To change the shortcut, open `chrome://extensions/shortcuts` and find **Load Japanese subtitles for this episode from Jimaku**.
@@ -73,7 +106,7 @@ To change the shortcut, open `chrome://extensions/shortcuts` and find **Load Jap
 2. Unzip it into the same folder as before, replacing the old files.
 3. Open `chrome://extensions` and click the **reload** (circular arrow) icon on the better-asb card.
 
-Your API key, settings and remembered shows are kept.
+Your API key, settings, imported dictionaries, and remembered shows are kept. Reload open video tabs after updating. The walkthrough opens automatically on fresh installation. Existing users can reopen it from **Dictionary & Anki setup → Setup walkthrough**.
 
 ### Troubleshooting
 
@@ -82,20 +115,31 @@ Your API key, settings and remembered shows are kept.
 - **The wrong file was loaded.** Press Alt+Shift+J again to step through the other files for the episode.
 - **The wrong show or season was loaded.** Use Ctrl+Shift+F → **Search online subtitles**, press the back arrow next to the show's name and pick the right entry. better-asb remembers the correction.
 - **Alt+Shift+J does nothing.** Another extension may already use that shortcut. Set a different one at `chrome://extensions/shortcuts`.
+- **Shift-hover shows nothing.** Open setup and check that at least one term dictionary is installed and enabled, **Enable dictionary lookup** is checked, and the scan key is Shift. Reload the video tab after changing settings. If the standalone Yomitan extension is also enabled, turn it off to avoid overlapping lookup popups.
+- **The Anki + button is missing.** Connect to Anki in setup, choose a deck and note type, and click **Save & enable Anki**. Confirm that **Enable Anki cards in the dictionary popup** is checked, then reload the video tab. Disabled popups include an **Enable Anki to show add buttons** link.
+- **Anki decks are missing.** Leave Anki open with AnkiConnect installed, check its address and API key, and click **Test connection & load decks** again. The dropdown lists the existing decks returned by Anki.
+- **A note type has missing fields.** Use **Use this layout in Anki** for the complete vocabulary preset, or select a compatible note type and adjust its field mappings.
 
-### Built-in dictionary and Anki setup
+### Card fields and advanced settings
 
-better-asb now embeds [Yomitan](https://github.com/yomidevs/yomitan), so you can look up subtitle words and create vocabulary cards with one extension.
+The default vocabulary card uses these editable mappings.
 
-1. Click the extension icon and open **Dictionary & Anki setup**.
-2. Click **Import Yomitan settings** and choose your settings JSON. This preserves profiles, Anki decks and note types, custom field templates, tags and pronunciation sources. Review the example card contents and click **Save changes**. Imports remain staged until you save; export your current settings first if you want a backup.
-3. Drop dictionary ZIP files onto the Dictionaries section, or click **Choose ZIP files**. Each import is enabled automatically for the selected profile. Settings exports contain preferences, so import the dictionary ZIPs once into better-asb.
-4. Open Anki with AnkiConnect installed. In the setup panel, test the connection, choose a deck and note type, and load its fields. Assign each field from the menus or retain custom Yomitan marker expressions. Missing note-type fields are flagged; remove an unused mapping or choose the matching note type. Save your changes.
-5. Reload an open video page. Hold **Shift** over a Japanese subtitle word: it is selected and a definition popup appears. Click the popup's **+** button to add that word to Anki.
+| Anki field | Content |
+| --- | --- |
+| Front | Word |
+| Back | Brief dictionary definition |
+| Sentence | Subtitle sentence with the matched word in parentheses |
+| Sentence No word | Subtitle sentence with the matched word replaced by `( . . . )` |
+| Reading | Word with furigana |
+| Audio | Dictionary pronunciation audio |
+| Add Reverse | Blank by default |
+| Kanji | Blank by default |
 
-The panel includes a scan-key choice, text highlighting, popup theme, Anki connection status, tags and field previews. **Advanced dictionary settings** retains the complete Yomitan controls, including dictionary import, audio sources and custom card templates. Pronunciation audio comes from those sources; the existing better-asb subtitle-mining shortcuts still provide video audio and screenshots.
+Choose a destination deck independently of the note type. The setup page includes field menus, custom Yomitan marker expressions, tags, highlighting, scan-key selection, and popup themes. Field previews use example content. Actual cards use the word and subtitle context you looked up.
 
-Lookup works on selectable text subtitles, including fullscreen. Image subtitles need OCR before their words can be scanned. Anki must be running when you add cards. Settings import does not install AnkiConnect or create a note type in Anki.
+**Advanced dictionary settings** provides the remaining Yomitan controls, including pronunciation sources and custom templates. The existing subtitle-mining shortcuts provide video audio and screenshots.
+
+Lookup uses selectable text subtitles. Image subtitles need OCR before their words can be scanned.
 
 ### Building from source (optional)
 
@@ -110,7 +154,7 @@ pnpm --filter @project/extension run build
 
 Existing checkouts can run `git submodule update --init --recursive`. Builds initialize the pinned Yomitan submodule when needed and prepare its browser libraries using its lockfile and the extension's Vite bundler. This needs network access on the first build; dictionary lookup itself runs locally. See [the integration notes](docs/better-asb-yomitan.md) for architecture, licensing and browser checks.
 
-The built extension is in `extension/.output/chrome-mv3`; load that folder with **Load unpacked**. For Firefox, run `pnpm --filter @project/extension run build:firefox` instead and load `extension/.output/firefox-mv2` from `about:debugging#/runtime/this-firefox` with **Load Temporary Add-on**. The Firefox build hasn't been tested with the Jimaku changes.
+The built extension is in `extension/.output/chrome-mv3`; load that folder with **Load unpacked**. For Firefox, run `pnpm --filter @project/extension run build:firefox` instead and load `extension/.output/firefox-mv2` from `about:debugging#/runtime/this-firefox` with **Load Temporary Add-on**. Chrome is the tested v2 release target. The combined Firefox integration requires separate browser validation.
 
 ---
 
