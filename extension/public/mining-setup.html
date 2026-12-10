@@ -120,9 +120,19 @@
                             <strong>Word lookup needs a dictionary.</strong> Import and enable at least one term
                             dictionary ZIP. If you already use Yomitan, you can also import your settings above.
                         </p>
-                        <a class="button" href="/settings.html#!dictionaries" target="_blank"
-                            >Import dictionary ZIPs ↗</a
-                        ><button id="refresh" type="button">Refresh status</button>
+                        <div id="dictionary-drop" class="dictionary-drop">
+                            <p>Drop dictionary ZIP files here</p>
+                            <label class="import"
+                                >Choose ZIP files<input
+                                    id="dictionary-files"
+                                    type="file"
+                                    accept=".zip,application/zip"
+                                    multiple
+                            /></label>
+                            <p class="hint">Imports are saved and enabled for this profile automatically.</p>
+                        </div>
+                        <p id="dictionary-import-status" role="status" aria-live="polite"></p>
+                        <button id="refresh" type="button">Refresh status</button>
                         <p class="hint">
                             Need a dictionary? See
                             <a

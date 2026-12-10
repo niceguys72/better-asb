@@ -1,6 +1,8 @@
 import { OptionsUtil } from '../data/options-util.js';
 import { fieldChoices, previewField, reconcileFields, settingsFromExport } from './model.js';
 import { initializeJimaku, initializeWalkthrough, welcomeMode } from './onboarding.js';
+import { applyDefaultCard } from './defaults.js';
+import { DictionaryWorker } from '../dictionary/dictionary-worker.js';
 
 const $ = (id) => document.getElementById(id);
 let options;
@@ -228,6 +230,81 @@ async function refreshSetup() {
     await dictionaries();
 }
 bind('refresh', 'click', refreshSetup);
+let dictionaryImportRunning = false;
+async function importDictionaries(files) {
+    if (dictionaryImportRunning) return;
+    dictionaryImportRunning = true;
+    $('dictionary-files').disabled = true;
+    const messages = [];
+    try {
+        for (const file of files) {
+            try {
+                if (!file.name.toLowerCase().endsWith('.zip')) throw new Error('Choose a dictionary ZIP file.');
+                $('dictionary-import-status').textContent = `Importing ${file.name}…`;
+                const worker = new DictionaryWorker();
+                const imported = await worker.importDictionary(
+                    await file.arrayBuffer(),
+                    { prefixWildcardsSupported: true },
+                    (progress) => {
+                        const percent = progress.count > 0 ? Math.round((100 * progress.index) / progress.count) : 0;
+                        $('dictionary-import-status').textContent =
+                            `Importing ${file.name}… ${Math.min(percent, 100)}%`;
+                    }
+                );
+                const title = imported.result.title;
+                const saved = await api('optionsGetFull');
+                const savedProfile = saved.profiles.find(
+                    (p) => p.name === options.profiles[options.profileCurrent].name
+                );
+                if (!savedProfile)
+                    throw new Error('The selected profile changed. Refresh setup to enable this dictionary.');
+                for (const dictionaries of [savedProfile.options.dictionaries, profile().dictionaries]) {
+                    let entry = dictionaries.find((d) => d.name === title);
+                    if (!entry) {
+                        entry = { name: title, enabled: true };
+                        dictionaries.push(entry);
+                    }
+                    entry.enabled = true;
+                }
+                await api('setAllSettings', {
+                    value: await util.update(saved),
+                    source: 'better-asb-dictionary-import',
+                });
+                // Fill dictionary schema defaults in the staged settings as well.
+                options = await util.update(options);
+                const selectedFormat = $('format').value;
+                render();
+                $('format').value = selectedFormat;
+                renderFormat();
+                await api('triggerDatabaseUpdated', { type: 'dictionary', cause: 'import' });
+                messages.push(
+                    `${title} imported and enabled${imported.errors.length ? ` (${imported.errors.length} import warnings)` : ''}.`
+                );
+            } catch (error) {
+                messages.push(`${file.name}: ${error.message}`);
+            }
+        }
+        await dictionaries();
+    } finally {
+        dictionaryImportRunning = false;
+        $('dictionary-files').disabled = false;
+        $('dictionary-files').value = '';
+        $('dictionary-import-status').textContent = messages.join(' ');
+    }
+}
+bind('dictionary-files', 'change', (event) => importDictionaries([...event.target.files]));
+for (const eventName of ['dragenter', 'dragover']) {
+    $('dictionary-drop').addEventListener(eventName, (event) => {
+        event.preventDefault();
+        $('dictionary-drop').classList.add('drag-over');
+    });
+}
+$('dictionary-drop').addEventListener('dragleave', () => $('dictionary-drop').classList.remove('drag-over'));
+bind('dictionary-drop', 'drop', async (event) => {
+    event.preventDefault();
+    $('dictionary-drop').classList.remove('drag-over');
+    await importDictionaries([...event.dataTransfer.files]);
+});
 bind('connect', 'click', async () => {
     $('connect').disabled = true;
     $('connection').textContent = 'Connecting…';
@@ -367,6 +444,7 @@ try {
     });
     await util.prepare();
     options = await api('optionsGetFull');
+    if (applyDefaultCard(options)) await api('setAllSettings', { value: options, source: 'better-asb-card-defaults' });
     render();
     await dictionaries();
     $('save').disabled = false;

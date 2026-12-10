@@ -9,6 +9,16 @@
     color-scheme: light;
     line-height: 1.55;
 }
+.dictionary-drop {
+    border: 2px dashed #719f8e;
+    border-radius: 10px;
+    padding: 24px;
+    text-align: center;
+}
+.dictionary-drop.drag-over {
+    background: #21644f22;
+    border-color: #21644f;
+}
 [hidden] {
     display: none !important;
 }

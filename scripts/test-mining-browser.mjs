@@ -137,6 +137,8 @@ try {
     await page.locator('#save:not([disabled])').waitFor();
     assert.equal(await page.locator('#anki-enabled').isChecked(), false, 'Skipping Anki leaves unsaved settings alone');
     assert.match(await page.locator('#status').textContent(), /ready/);
+    assert.equal(await page.locator('#deck').inputValue(), 'PC: 語彙収集');
+    assert.match(await page.locator('#preview').textContent(), /今日は\(日本語\)を勉強します/);
     const exported = process.env.YOMITAN_SETTINGS_TEST_FILE
         ? JSON.parse(fs.readFileSync(process.env.YOMITAN_SETTINGS_TEST_FILE, 'utf8'))
         : await page.evaluate(async () => {
@@ -180,44 +182,37 @@ try {
     );
     zip.file('term_bank_1.json', JSON.stringify([['日本語', 'にほんご', '', '', 0, ['Japanese language'], 1, '']]));
     const archive = await zip.generateAsync({ type: 'base64' });
-    const imported = await page.evaluate(async (archive) => {
-        const { DictionaryDatabase } = await import('/js/dictionary/dictionary-database.js');
-        const { DictionaryImporter } = await import('/js/dictionary/dictionary-importer.js');
-        const db = new DictionaryDatabase();
-        await db.prepare();
+    const dropped = await page.evaluateHandle((archive) => {
         const bytes = Uint8Array.from(atob(archive), (c) => c.charCodeAt(0));
-        const result = await new DictionaryImporter(null).importDictionary(db, bytes.buffer, {
-            prefixWildcardsSupported: true,
-        });
-        await chrome.runtime.sendMessage({
-            action: 'triggerDatabaseUpdated',
-            params: { type: 'dictionary', cause: 'import' },
-        });
-        const { result: options } = await chrome.runtime.sendMessage({ action: 'optionsGetFull' });
-        const p = options.profiles[options.profileCurrent].options;
-        p.dictionaries = [
-            {
-                name: 'Browser test dictionary',
-                alias: '',
-                enabled: true,
-                allowSecondarySearches: false,
-                definitionsCollapsible: 'not-collapsible',
-                partsOfSpeechFilter: false,
-                useDeinflections: true,
-            },
-        ];
-        p.audio.enabled = false;
-        const { OptionsUtil } = await import('/js/data/options-util.js');
-        const util = new OptionsUtil();
-        await util.prepare();
-        const saved = await chrome.runtime.sendMessage({
-            action: 'setAllSettings',
-            params: { value: await util.update(options), source: 'test' },
-        });
-        if (saved.error) throw new Error(saved.error.message);
-        return { errors: result.errors.map((e) => e.message) };
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([bytes], 'dictionary.zip', { type: 'application/zip' }));
+        return transfer;
     }, archive);
-    assert.deepEqual(imported.errors, []);
+    await page.locator('#dictionary-drop').dispatchEvent('drop', { dataTransfer: dropped });
+    await page.getByText('Browser test dictionary imported and enabled.', { exact: true }).waitFor({ timeout: 30000 });
+    assert.match(await page.locator('#dictionaries').textContent(), /1 installed · 1 enabled/);
+    await page.getByRole('combobox', { name: 'Front content', exact: true }).selectOption('{reading}');
+    await page.locator('#save').click();
+    await page.getByText('Saved locally', { exact: true }).waitFor();
+    assert.equal(
+        await page.evaluate(async () => {
+            const { result } = await chrome.runtime.sendMessage({ action: 'optionsGetFull' });
+            return result.profiles[result.profileCurrent].options.anki.cardFormats[0].fields.Front.value;
+        }),
+        '{reading}'
+    );
+    await page.getByRole('combobox', { name: 'Front content', exact: true }).selectOption('{expression}');
+    await page.locator('#save').click();
+    await page.getByText('Saved locally', { exact: true }).waitFor();
+    await page
+        .locator('#dictionary-files')
+        .setInputFiles({ name: 'broken.zip', mimeType: 'application/zip', buffer: Buffer.from('invalid zip') });
+    await page.locator('#dictionary-import-status').filter({ hasText: 'broken.zip:' }).waitFor();
+    await page.evaluate(async () => {
+        const { result: options } = await chrome.runtime.sendMessage({ action: 'optionsGetFull' });
+        options.profiles[options.profileCurrent].options.audio.enabled = false;
+        await chrome.runtime.sendMessage({ action: 'setAllSettings', params: { value: options, source: 'test' } });
+    });
     const lookup = await page.evaluate(
         async () =>
             await chrome.runtime.sendMessage({

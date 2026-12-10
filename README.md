@@ -89,7 +89,7 @@ better-asb now embeds [Yomitan](https://github.com/yomidevs/yomitan), so you can
 
 1. Click the extension icon and open **Dictionary & Anki setup**.
 2. Click **Import Yomitan settings** and choose your settings JSON. This preserves profiles, Anki decks and note types, custom field templates, tags and pronunciation sources. Review the example card contents and click **Save changes**. Imports remain staged until you save; export your current settings first if you want a backup.
-3. Click **Import dictionary ZIPs**. Settings exports do not include dictionary databases, so import your dictionary ZIPs once and enable them in the dictionary settings. Disable the separate Yomitan extension to avoid two lookup popups.
+3. Drop dictionary ZIP files onto the Dictionaries section, or click **Choose ZIP files**. Each import is enabled automatically for the selected profile. Settings exports contain preferences, so import the dictionary ZIPs once into better-asb.
 4. Open Anki with AnkiConnect installed. In the setup panel, test the connection, choose a deck and note type, and load its fields. Assign each field from the menus or retain custom Yomitan marker expressions. Missing note-type fields are flagged; remove an unused mapping or choose the matching note type. Save your changes.
 5. Reload an open video page. Hold **Shift** over a Japanese subtitle word: it is selected and a definition popup appears. Click the popup's **+** button to add that word to Anki.
 
