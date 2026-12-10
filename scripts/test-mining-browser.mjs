@@ -15,14 +15,20 @@ fs.mkdirSync(path.join(root, '.cache'), { recursive: true });
 const profileDir = fs.mkdtempSync(path.join(root, '.cache/browser-test-'));
 const fields = ['Front', 'Back', 'Add Reverse', 'Sentence', 'Sentence No word', 'Reading', 'Kanji', 'Audio'];
 const notes = [];
+const availableModels = ['Test note type'];
+let createdModel;
 function respond(action, params = {}) {
     switch (action) {
         case 'version':
             return 6;
         case 'deckNames':
-            return ['Test vocabulary'];
+            return ['Test vocabulary', 'Another existing deck'];
         case 'modelNames':
-            return ['Test note type'];
+            return availableModels;
+        case 'createModel':
+            createdModel = params;
+            availableModels.push(params.modelName);
+            return { name: params.modelName };
         case 'modelFieldNames':
             return fields;
         case 'canAddNotes':
@@ -139,6 +145,12 @@ try {
     assert.match(await page.locator('#status').textContent(), /ready/);
     assert.equal(await page.locator('#deck').inputValue(), 'PC: 語彙収集');
     assert.match(await page.locator('#preview').textContent(), /今日は\(日本語\)を勉強します/);
+    await page.frameLocator('#card-front').getByText('今日は(日本語)を勉強します。').waitFor();
+    await page.frameLocator('#card-back').getByText('Japanese (language)', { exact: true }).waitFor();
+    if (process.env.SETUP_SCREENSHOT) {
+        await page.locator('#card-front').scrollIntoViewIfNeeded();
+        await page.locator('.card-faces').screenshot({ path: process.env.SETUP_SCREENSHOT });
+    }
     const exported = process.env.YOMITAN_SETTINGS_TEST_FILE
         ? JSON.parse(fs.readFileSync(process.env.YOMITAN_SETTINGS_TEST_FILE, 'utf8'))
         : await page.evaluate(async () => {
@@ -169,8 +181,15 @@ try {
     await page.locator('#server').fill(origin);
     await page.locator('#connect').click();
     await page.getByText('Connected · AnkiConnect 6', { exact: false }).waitFor();
-    await page.locator('#deck').fill('Test vocabulary');
-    await page.locator('#model').fill('Test note type');
+    assert.equal(await page.locator('#deck option').filter({ hasText: 'Another existing deck' }).count(), 1);
+    await page.locator('#install-layout').click();
+    await page.getByText('Vocabulary layout ready in Anki.', { exact: false }).waitFor();
+    assert.match(createdModel.css, /#18adab/);
+    assert.equal(createdModel.inOrderFields.length, 8);
+    assert.match(createdModel.cardTemplates[0].Front, /edit:Sentence/);
+    await page.locator('#deck').selectOption('Another existing deck');
+    await page.locator('#deck').selectOption('Test vocabulary');
+    await page.locator('#model').selectOption('Test note type');
     await page.locator('#load-fields').click();
     await page.getByRole('combobox', { name: 'Reading content', exact: true }).waitFor();
     await page.locator('#save').click();

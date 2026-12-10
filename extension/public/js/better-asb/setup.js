@@ -1,7 +1,7 @@
 import { OptionsUtil } from '../data/options-util.js';
 import { fieldChoices, previewField, reconcileFields, settingsFromExport } from './model.js';
 import { initializeJimaku, initializeWalkthrough, welcomeMode } from './onboarding.js';
-import { applyDefaultCard } from './defaults.js';
+import { applyDefaultCard, vocabularyFields } from './defaults.js';
 import { DictionaryWorker } from '../dictionary/dictionary-worker.js';
 
 const $ = (id) => document.getElementById(id);
@@ -10,6 +10,11 @@ let dirty = false;
 let modelFields = new Map();
 let importPending = false;
 let connectionVerified = false;
+let deckNames = [];
+let noteTypes = [];
+let cardDesign;
+const presetDesign = await fetch('/js/better-asb/card-preset.json').then((r) => r.json());
+cardDesign = presetDesign;
 const util = new OptionsUtil();
 const profile = () => options.profiles[options.profileCurrent].options;
 const format = () => profile().anki.cardFormats[Number($('format').value) || 0];
@@ -46,6 +51,42 @@ function renderPreview() {
         term.textContent = name;
         definition.textContent = previewField(field.value) || '—';
         $('preview').append(term, definition);
+    }
+    renderCardFaces();
+}
+function fillPicker(id, names, current) {
+    const values = [...new Set([current, ...names].filter(Boolean))];
+    $(id).replaceChildren(option('Choose…', ''), ...values.map((name) => option(name)));
+    $(id).value = current;
+}
+function escapeHtml(value) {
+    const node = document.createElement('span');
+    node.textContent = value;
+    return node.innerHTML;
+}
+function renderCardFaces() {
+    if (!cardDesign) return;
+    const values = Object.fromEntries(
+        Object.entries(format().fields).map(([name, field]) => [name, escapeHtml(previewField(field.value))])
+    );
+    values.Reading = (values.Reading ?? '').replace(/日本語【にほんご】/g, '<ruby>日本語<rt>にほんご</rt></ruby>');
+    const card = Object.values(cardDesign.templates)[0];
+    if (!card) return;
+    function renderTemplate(template) {
+        return template
+            .replace(/\{\{([#^])([^{}]+)\}\}([\s\S]*?)\{\{\/\2\}\}/g, (_, type, key, body) =>
+                Boolean(values[key]) === (type === '#') ? body : ''
+            )
+            .replace(/\{\{([^{}]+)\}\}/g, (_, field) => values[field.split(':').at(-1)] ?? '');
+    }
+    const front = renderTemplate(card.Front);
+    values.FrontSide = front;
+    for (const [id, html] of [
+        ['card-front', front],
+        ['card-back', renderTemplate(card.Back)],
+    ]) {
+        $(id).srcdoc =
+            `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><style>body{margin:0;padding:14px;overflow-wrap:anywhere}${cardDesign.css}</style><body class="card">${html}</body>`;
     }
 }
 function renderFields() {
@@ -97,8 +138,8 @@ function warnFields() {
     return missing;
 }
 function renderFormat() {
-    $('deck').value = format().deck;
-    $('model').value = format().model;
+    fillPicker('deck', deckNames, format().deck);
+    fillPicker('model', noteTypes, format().model);
     renderFields();
 }
 function render() {
@@ -202,11 +243,11 @@ bind('tags', 'input', () => {
     markDirty();
 });
 bind('format', 'change', renderFormat);
-bind('deck', 'input', () => {
+bind('deck', 'change', () => {
     format().deck = $('deck').value;
     markDirty();
 });
-bind('model', 'input', () => {
+bind('model', 'change', () => {
     format().model = $('model').value;
     warnFields();
     markDirty();
@@ -311,8 +352,10 @@ bind('connect', 'click', async () => {
     try {
         const version = await anki('version');
         const [decks, models] = await Promise.all([anki('deckNames'), anki('modelNames')]);
-        $('deck-list').replaceChildren(...decks.map((name) => option(name)));
-        $('model-list').replaceChildren(...models.map((name) => option(name)));
+        deckNames = decks;
+        noteTypes = models;
+        fillPicker('deck', decks, format().deck);
+        fillPicker('model', models, format().model);
         $('connection').textContent =
             `Connected · AnkiConnect ${version} · ${decks.length} decks · ${models.length} note types`;
         status('Anki connected. Choose a deck and note type, then load its fields.');
@@ -325,6 +368,40 @@ bind('connect', 'click', async () => {
     } finally {
         $('connect').disabled = false;
     }
+});
+bind('card-layout', 'change', async () => {
+    if ($('card-layout').value === 'preset') {
+        cardDesign = presetDesign;
+        $('layout-status').textContent = 'Your original vocabulary card design with example contents.';
+    } else {
+        const [templates, styling] = await Promise.all([
+            anki('modelTemplates', { modelName: format().model }),
+            anki('modelStyling', { modelName: format().model }),
+        ]);
+        cardDesign = { templates, css: styling.css };
+        $('layout-status').textContent = `Preview of ${format().model} with example contents.`;
+    }
+    renderCardFaces();
+});
+bind('install-layout', 'click', async () => {
+    const modelName = 'better-asb Vocabulary';
+    const models = await anki('modelNames');
+    if (!models.includes(modelName)) {
+        await anki('createModel', {
+            modelName,
+            inOrderFields: Object.keys(vocabularyFields()),
+            css: presetDesign.css,
+            cardTemplates: Object.entries(presetDesign.templates).map(([Name, template]) => ({ Name, ...template })),
+        });
+    }
+    noteTypes = await anki('modelNames');
+    format().model = modelName;
+    format().fields = vocabularyFields();
+    cardDesign = presetDesign;
+    $('card-layout').value = 'preset';
+    renderFormat();
+    markDirty();
+    $('layout-status').textContent = 'Vocabulary layout ready in Anki. Choose a destination deck and save changes.';
 });
 bind('load-fields', 'click', async () => {
     const model = format().model;

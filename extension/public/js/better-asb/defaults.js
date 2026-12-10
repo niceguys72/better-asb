@@ -4,6 +4,11 @@ export function applyDefaultCard(options) {
     if (!format || format.deck || format.model || Object.keys(format.fields).length) return false;
     format.deck = 'PC: 語彙収集';
     format.model = 'Basic (optional reversed card)';
+    format.fields = vocabularyFields();
+    return true;
+}
+
+export function vocabularyFields() {
     const templates = {
         Front: '{expression}',
         Back: '{glossary-brief}',
@@ -14,8 +19,7 @@ export function applyDefaultCard(options) {
         Kanji: '',
         Audio: '{audio}',
     };
-    format.fields = Object.fromEntries(
+    return Object.fromEntries(
         Object.entries(templates).map(([name, value]) => [name, { value, overwriteMode: 'coalesce' }])
     );
-    return true;
 }

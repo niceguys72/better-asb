@@ -190,10 +190,9 @@
                         <p id="connection" role="status" aria-live="polite"></p>
                         <div class="row">
                             <label>Card format<select id="format"></select></label
-                            ><label>Deck<input id="deck" list="deck-list" /><datalist id="deck-list"></datalist></label>
+                            ><label>Deck<select id="deck" aria-label="Destination deck"></select></label>
                         </div>
-                        <label
-                            >Note type<input id="model" list="model-list" /><datalist id="model-list"></datalist></label
+                        <label>Note type<select id="model" aria-label="Anki note type"></select></label
                         ><button id="load-fields" type="button">Load this note type’s fields</button>
                         <p class="hint">
                             Loading fields preserves your existing mappings. Imported fields missing from the selected
@@ -206,6 +205,28 @@
                     <section class="sticky" data-setup-step="anki">
                         <div class="step">04 · MAKE IT YOURS</div>
                         <h2>Build your card visually.</h2>
+                        <label
+                            >Card layout<select id="card-layout">
+                                <option value="preset">Your vocabulary layout (default)</option>
+                                <option value="custom">Selected Anki note type</option>
+                            </select></label
+                        >
+                        <button id="install-layout" type="button">Use this layout in Anki</button>
+                        <p class="hint">
+                            Adds a reusable better-asb Vocabulary note type. Choose any existing deck as the
+                            destination.
+                        </p>
+                        <p id="layout-status" role="status">Example contents shown in your original card design.</p>
+                        <div class="card-faces">
+                            <div>
+                                <h3>Front</h3>
+                                <iframe id="card-front" title="Card front preview" sandbox=""></iframe>
+                            </div>
+                            <div>
+                                <h3>Back</h3>
+                                <iframe id="card-back" title="Card back preview" sandbox=""></iframe>
+                            </div>
+                        </div>
                         <p>
                             Pick what each field receives. Choose “Custom template” to keep or edit a Yomitan marker
                             expression.

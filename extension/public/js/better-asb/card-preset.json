@@ -1,0 +1,13 @@
+{
+    "templates": {
+        "Card 1": {
+            "Front": "<div class=frontbg>\n\n<div style='font-family: BIZ UDGothic; font-size: 48px;'>{{edit:Front}}</div>\n\n<br>\n\n<div style='font-family: BIZ UDGothic; font-size: 24px;'>{{edit:Sentence}}</div>\n\n</div>",
+            "Back": "<div class=frontbg>\n\n<div style='font-family: BIZ UDGothic; font-size: 48px;'>{{edit:Reading}}</div>\n\n<br>\n\n<div style='font-family: BIZ UDGothic; font-size: 24px;'>{{edit:Sentence}}</div>\n\n</div>\n\n<div class=backbg>\n\n{{edit:Back}}\n\n<br>\n\n<div style='font-family: BIZ UDGothic; font-size: 24px;'>{{edit:Kanji}}</div>\n\n</div>\n\n{{Audio}}\n"
+        },
+        "Card 2": {
+            "Front": "{{#Add Reverse}}{{Back}}{{/Add Reverse}}",
+            "Back": "{{FrontSide}}\n\n<hr id=answer>\n\n{{Front}}"
+        }
+    },
+    "css": ".card {\n\nfont-family: arial;\n\nfont-size: 20px;\n\ntext-align: center;\n\ncolor: #ffffff;\n\nbackground-color: #2d2d2d;\n\n}\n\n.frontbg {\n\nbackground-color: #18adab;\n\npadding: 15px;\n\nborder-radius: 7px;\n\ncolor: #fff;\n\nposition: relative;\n\nleft: 0;\n\n}\n\n.backbg {\n\nposition: relative;\n\ntop: -6px;\n\nbackground-color: #fff;\n\npadding: 15px;\n\npadding-bottom: 15px;\n\npadding-left: 30px;\n\npadding-right: 30px;\n\nborder-radius: 0px 0px 10px 10px;\n\ncolor: #016ea6;\n\nfont-size: 24px;\n\ntext-align: left;\n\n}"
+}
