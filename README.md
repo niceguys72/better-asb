@@ -88,12 +88,12 @@ The setup connection test reads decks and note types. Card creation happens when
 | You want to… | Do this |
 | --- | --- |
 | Watch with Japanese subtitles | Open the episode. Subtitles load by themselves. |
+| Look up a word | Hold **Shift** over selectable subtitle text. |
+| Add a word to Anki | Click **+** in the dictionary popup while Anki is open. |
 | Load subtitles when nothing loaded | Press **Alt+Shift+J**, or use the popup or side panel button. |
 | Swap to a different subtitle file | Press **Alt+Shift+J** again on the same episode. Each press loads the next file. |
 | Turn automatic loading off | Click the extension icon and switch off **Auto-load**. |
 | Change your API key | Click the extension icon and click **Change key**. |
-| Look up a word | Hold **Shift** over selectable subtitle text. |
-| Add a word to Anki | Click **+** in the dictionary popup while Anki is open. |
 | Change the destination deck or card layout | Open **Dictionary & Anki setup**, choose your settings, and save. |
 | Reopen the first-install walkthrough | Open **Dictionary & Anki setup → Setup walkthrough**. |
 | Search Jimaku yourself | Use **Ctrl+Shift+F** (or **Load subtitles**), then **Search online subtitles**. |
