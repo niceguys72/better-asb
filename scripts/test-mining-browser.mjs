@@ -168,6 +168,7 @@ try {
               };
               return { version: 0, options };
           });
+    exported.options.profiles[exported.options.profileCurrent].options.anki.enable = false;
     await page.locator('#import').setInputFiles({
         name: 'settings.json',
         mimeType: 'application/json',
@@ -181,6 +182,11 @@ try {
     await page.locator('#server').fill(origin);
     await page.locator('#connect').click();
     await page.getByText('Connected · AnkiConnect 6', { exact: false }).waitFor();
+    assert.equal(
+        await page.locator('#anki-enabled').isChecked(),
+        true,
+        'Connecting should enable Anki in the settings to be saved'
+    );
     assert.equal(await page.locator('#deck option').filter({ hasText: 'Another existing deck' }).count(), 1);
     await page.locator('#install-layout').click();
     await page.getByText('Vocabulary layout ready in Anki.', { exact: false }).waitFor();
@@ -280,6 +286,18 @@ try {
         throw error;
     }
     assert.equal(await video.evaluate(() => window.getSelection().toString()), '日本語');
+    await page.evaluate(async () => {
+        const { result: options } = await chrome.runtime.sendMessage({ action: 'optionsGetFull' });
+        options.profiles[options.profileCurrent].options.anki.enable = false;
+        await chrome.runtime.sendMessage({ action: 'setAllSettings', params: { value: options, source: 'test' } });
+    });
+    await popup.locator('.better-asb-anki-setup').waitFor();
+    await page.evaluate(async () => {
+        const { result: options } = await chrome.runtime.sendMessage({ action: 'optionsGetFull' });
+        options.profiles[options.profileCurrent].options.anki.enable = true;
+        await chrome.runtime.sendMessage({ action: 'setAllSettings', params: { value: options, source: 'test' } });
+    });
+    await popup.locator('.better-asb-anki-setup').waitFor({ state: 'hidden' });
     await video.keyboard.up('Shift');
     await popup.locator('[data-action="save-note"][data-card-format-index="0"]').first().click();
     // The mock server receives the actual note produced by the upstream template renderer.

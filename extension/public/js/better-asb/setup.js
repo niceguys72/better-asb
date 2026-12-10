@@ -360,6 +360,11 @@ bind('connect', 'click', async () => {
             `Connected · AnkiConnect ${version} · ${decks.length} decks · ${models.length} note types`;
         status('Anki connected. Choose a deck and note type, then load its fields.');
         connectionVerified = true;
+        profile().anki.enable = true;
+        $('anki-enabled').checked = true;
+        markDirty();
+        $('save').textContent = 'Save & enable Anki';
+        status('Anki connected. Choose your deck and note type, then save to enable the add buttons in word popups.');
     } catch (error) {
         connectionVerified = false;
         $('connection').textContent =
@@ -397,6 +402,8 @@ bind('install-layout', 'click', async () => {
     noteTypes = await anki('modelNames');
     format().model = modelName;
     format().fields = vocabularyFields();
+    profile().anki.enable = true;
+    $('anki-enabled').checked = true;
     cardDesign = presetDesign;
     $('card-layout').value = 'preset';
     renderFormat();
@@ -462,11 +469,15 @@ async function saveSettings() {
         importPending = false;
         $('dirty').textContent = 'Saved locally';
         $('dirty').classList.remove('unsaved');
+        $('save').textContent = 'Save changes';
         status(
             'Saved. Reload an open video page, hold your scan key over a subtitle word, then click + in the popup to add it to Anki.'
         );
         if (profile().anki.enable && !connectionVerified) {
             status('Saved locally. Anki has not been verified: open Anki and use Test connection before adding cards.');
+        }
+        if (!profile().anki.enable) {
+            status('Saved. Anki card buttons are disabled. Enable Anki cards and save to show the add buttons.');
         }
     } finally {
         $('save').disabled = false;

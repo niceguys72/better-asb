@@ -75,6 +75,15 @@ export function finishYomitanBundle(wxt: Wxt) {
     // Suppress Yomitan's separate welcome tab; better-asb links to the integrated setup.
     patch('js/background/backend.js', 'if (options.general.showGuide) {', 'if (false && options.general.showGuide) {');
     const manifestPath = path.join(out, 'manifest.json');
+    patch(
+        'popup.html',
+        '</body>',
+        '<a class="better-asb-anki-setup" href="/mining-setup.html#anki-section" target="_blank" rel="noopener">Enable Anki to show add buttons ↗</a>\n</body>'
+    );
+    fs.appendFileSync(
+        path.join(out, 'css/display.css'),
+        '\n.better-asb-anki-setup { display:block; padding:8px 12px; color:var(--link-color,#43a7c9); font-size:13px; }\n:root:not([data-anki-enabled="false"]) .better-asb-anki-setup { display:none; }\n'
+    );
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     if (manifest.manifest_version === 3) {
         const background = manifest.background.service_worker;
