@@ -81,16 +81,32 @@ Your API key, settings and remembered shows are kept.
 - **The wrong show or season was loaded.** Use Ctrl+Shift+F → **Search online subtitles**, press the back arrow next to the show's name and pick the right entry. better-asb remembers the correction.
 - **Alt+Shift+J does nothing.** Another extension may already use that shortcut. Set a different one at `chrome://extensions/shortcuts`.
 
+### Built-in dictionary and Anki setup
+
+better-asb now embeds [Yomitan](https://github.com/yomidevs/yomitan), so you can look up subtitle words and create vocabulary cards with one extension.
+
+1. Click the extension icon and open **Dictionary & Anki setup**.
+2. Click **Import Yomitan settings** and choose your settings JSON. This preserves profiles, Anki decks and note types, custom field templates, tags and pronunciation sources. Review the example card contents and click **Save changes**. Imports remain staged until you save; export your current settings first if you want a backup.
+3. Click **Import dictionary ZIPs**. Settings exports do not include dictionary databases, so import your dictionary ZIPs once and enable them in the dictionary settings. Disable the separate Yomitan extension to avoid two lookup popups.
+4. Open Anki with AnkiConnect installed. In the setup panel, test the connection, choose a deck and note type, and load its fields. Assign each field from the menus or retain custom Yomitan marker expressions. Missing note-type fields are flagged; remove an unused mapping or choose the matching note type. Save your changes.
+5. Reload an open video page. Hold **Shift** over a Japanese subtitle word: it is selected and a definition popup appears. Click the popup's **+** button to add that word to Anki.
+
+The panel includes a scan-key choice, text highlighting, popup theme, Anki connection status, tags and field previews. **Advanced dictionary settings** retains the complete Yomitan controls, including dictionary import, audio sources and custom card templates. Pronunciation audio comes from those sources; the existing better-asb subtitle-mining shortcuts still provide video audio and screenshots.
+
+Lookup works on selectable text subtitles, including fullscreen. Image subtitles need OCR before their words can be scanned. Anki must be running when you add cards. Settings import does not install AnkiConnect or create a note type in Anki.
+
 ### Building from source (optional)
 
 Only needed if you want to change the code. You need [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org/) 24 or newer, and pnpm 11 (`npm install -g pnpm@11`).
 
 ```bash
-git clone https://github.com/niceguys72/better-asb.git
+git clone --recurse-submodules https://github.com/niceguys72/better-asb.git
 cd better-asb
 pnpm install
 pnpm --filter @project/extension run build
 ```
+
+Existing checkouts can run `git submodule update --init --recursive`. Builds initialize the pinned Yomitan submodule when needed and prepare its browser libraries using its lockfile and the extension's Vite bundler. This needs network access on the first build; dictionary lookup itself runs locally. See [the integration notes](docs/better-asb-yomitan.md) for architecture, licensing and browser checks.
 
 The built extension is in `extension/.output/chrome-mv3`; load that folder with **Load unpacked**. For Firefox, run `pnpm --filter @project/extension run build:firefox` instead and load `extension/.output/firefox-mv2` from `about:debugging#/runtime/this-firefox` with **Load Temporary Add-on**. The Firefox build hasn't been tested with the Jimaku changes.
 

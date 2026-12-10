@@ -1,0 +1,354 @@
+import { OptionsUtil } from '../data/options-util.js';
+import { fieldChoices, previewField, reconcileFields, settingsFromExport } from './model.js';
+
+const $ = (id) => document.getElementById(id);
+let options;
+let dirty = false;
+let modelFields = new Map();
+let importPending = false;
+let connectionVerified = false;
+const util = new OptionsUtil();
+const profile = () => options.profiles[options.profileCurrent].options;
+const format = () => profile().anki.cardFormats[Number($('format').value) || 0];
+async function api(action, params) {
+    const response = await chrome.runtime.sendMessage({ action, params });
+    if (!response || response.error)
+        throw new Error(
+            response?.error?.message ?? 'Dictionary engine did not respond. Reload the extension and this page.'
+        );
+    return response.result;
+}
+function status(message, error = false) {
+    $('status').textContent = message;
+    $('status').classList.toggle('error', error);
+}
+function markDirty() {
+    dirty = true;
+    $('dirty').textContent = importPending
+        ? 'Imported profiles are ready to review. Click Save changes to apply them.'
+        : 'Unsaved changes';
+    $('dirty').classList.add('unsaved');
+}
+function option(text, value = text) {
+    const node = document.createElement('option');
+    node.textContent = text;
+    node.value = value;
+    return node;
+}
+function renderPreview() {
+    $('preview').replaceChildren();
+    for (const [name, field] of Object.entries(format().fields)) {
+        const term = document.createElement('dt');
+        const definition = document.createElement('dd');
+        term.textContent = name;
+        definition.textContent = previewField(field.value) || '—';
+        $('preview').append(term, definition);
+    }
+}
+function renderFields() {
+    $('fields').replaceChildren();
+    for (const [name, field] of Object.entries(format().fields)) {
+        const label = document.createElement('label');
+        label.textContent = name;
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', `${name} content`);
+        for (const [text, value] of fieldChoices) select.append(option(text, value));
+        select.append(option('Custom template', '__custom__'));
+        const custom = document.createElement('textarea');
+        custom.setAttribute('aria-label', `${name} template`);
+        select.value = fieldChoices.some(([, value]) => value === field.value) ? field.value : '__custom__';
+        custom.value = field.value;
+        custom.hidden = select.value !== '__custom__';
+        select.addEventListener('change', () => {
+            custom.hidden = select.value !== '__custom__';
+            field.value = custom.hidden ? select.value : custom.value;
+            markDirty();
+            renderPreview();
+        });
+        custom.addEventListener('input', () => {
+            field.value = custom.value;
+            markDirty();
+            renderPreview();
+        });
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'Remove field mapping';
+        remove.setAttribute('aria-label', `Remove ${name} field mapping`);
+        remove.addEventListener('click', () => {
+            delete format().fields[name];
+            markDirty();
+            renderFields();
+        });
+        label.append(select, custom, remove);
+        $('fields').append(label);
+    }
+    renderPreview();
+    warnFields();
+}
+function warnFields() {
+    const names = modelFields.get(format().model);
+    const missing = names ? Object.keys(format().fields).filter((name) => !names.includes(name)) : [];
+    $('field-warning').textContent = missing.length
+        ? `These fields are missing from “${format().model}”: ${missing.join(', ')}. Choose the matching note type in Anki or remove these fields in Advanced dictionary settings. Your mappings have been kept.`
+        : '';
+    return missing;
+}
+function renderFormat() {
+    $('deck').value = format().deck;
+    $('model').value = format().model;
+    renderFields();
+}
+function render() {
+    const p = profile();
+    $('profile').replaceChildren(...options.profiles.map((p, i) => option(p.name, String(i))));
+    $('profile').value = String(options.profileCurrent);
+    $('enabled').checked = p.general.enable;
+    const mouse = p.scanning.inputs.find((input) => input.types.mouse);
+    $('modifier').value = ['shift', 'ctrl', 'alt'].includes(mouse?.include) ? mouse.include : 'shift';
+    $('theme').value = p.general.popupTheme;
+    $('select-text').checked = p.scanning.selectText;
+    $('anki-enabled').checked = p.anki.enable;
+    $('server').value = p.anki.server;
+    $('api-key').value = p.anki.apiKey;
+    $('tags').value = p.anki.tags.join(' ');
+    $('format').replaceChildren(...p.anki.cardFormats.map((f, i) => option(f.name, String(i))));
+    renderFormat();
+}
+async function dictionaries() {
+    const installed = await api('getDictionaryInfo');
+    const enabled = profile()
+        .dictionaries.filter((d) => d.enabled)
+        .map((d) => d.name);
+    const active = installed.filter((d) => enabled.includes(d.title));
+    $('dictionaries').textContent =
+        installed.length === 0
+            ? 'No dictionaries installed yet. Import at least one term dictionary to look up words.'
+            : `${installed.length} installed · ${active.length} enabled for this profile${active.length ? ': ' + active.map((d) => d.title).join(', ') : '. Enable a dictionary in Advanced dictionary settings.'}`;
+}
+async function anki(action, params = {}) {
+    const url = new URL($('server').value);
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Use an http:// or https:// AnkiConnect address.');
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ action, version: 6, params, key: $('api-key').value || undefined }),
+    });
+    if (!response.ok) throw new Error(`AnkiConnect returned HTTP ${response.status}`);
+    const body = await response.json();
+    if (body.error) throw new Error(body.error);
+    return body.result;
+}
+function bind(id, event, handler) {
+    $(id).addEventListener(event, async (e) => {
+        try {
+            await handler(e);
+        } catch (error) {
+            status(error.message, true);
+        }
+    });
+}
+bind('profile', 'change', async () => {
+    options.profileCurrent = Number($('profile').value);
+    connectionVerified = false;
+    modelFields.clear();
+    render();
+    markDirty();
+    await dictionaries();
+});
+bind('enabled', 'change', () => {
+    profile().general.enable = $('enabled').checked;
+    markDirty();
+});
+bind('modifier', 'change', () => {
+    const inputs = profile().scanning.inputs;
+    const mouse =
+        inputs.find((input) => input.types.mouse) ??
+        structuredClone(util.getDefault().profiles[0].options.scanning.inputs[0]);
+    if (!inputs.includes(mouse)) inputs.push(mouse);
+    mouse.include = $('modifier').value;
+    // One mouse scan rule makes the selected key unambiguous; touch and pen inputs remain intact.
+    for (const input of inputs) if (input !== mouse) input.types.mouse = false;
+    markDirty();
+});
+bind('theme', 'change', () => {
+    profile().general.popupTheme = $('theme').value;
+    markDirty();
+});
+bind('select-text', 'change', () => {
+    profile().scanning.selectText = $('select-text').checked;
+    markDirty();
+});
+bind('anki-enabled', 'change', () => {
+    profile().anki.enable = $('anki-enabled').checked;
+    markDirty();
+});
+for (const [id, key] of [
+    ['server', 'server'],
+    ['api-key', 'apiKey'],
+]) {
+    bind(id, 'input', () => {
+        profile().anki[key] = $(id).value;
+        connectionVerified = false;
+        modelFields.clear();
+        markDirty();
+    });
+}
+bind('tags', 'input', () => {
+    profile().anki.tags = $('tags').value.split(/\s+/).filter(Boolean);
+    markDirty();
+});
+bind('format', 'change', renderFormat);
+bind('deck', 'input', () => {
+    format().deck = $('deck').value;
+    markDirty();
+});
+bind('model', 'input', () => {
+    format().model = $('model').value;
+    warnFields();
+    markDirty();
+});
+bind('refresh', 'click', async () => {
+    if (!dirty) {
+        options = await api('optionsGetFull');
+        render();
+    }
+    await dictionaries();
+});
+bind('connect', 'click', async () => {
+    $('connect').disabled = true;
+    $('connection').textContent = 'Connecting…';
+    try {
+        const version = await anki('version');
+        const [decks, models] = await Promise.all([anki('deckNames'), anki('modelNames')]);
+        $('deck-list').replaceChildren(...decks.map((name) => option(name)));
+        $('model-list').replaceChildren(...models.map((name) => option(name)));
+        $('connection').textContent =
+            `Connected · AnkiConnect ${version} · ${decks.length} decks · ${models.length} note types`;
+        status('Anki connected. Choose a deck and note type, then load its fields.');
+        connectionVerified = true;
+    } catch (error) {
+        connectionVerified = false;
+        $('connection').textContent =
+            `Connection failed: ${error.message}. Check Anki is open, AnkiConnect is installed, and its address/API key match.`;
+        throw error;
+    } finally {
+        $('connect').disabled = false;
+    }
+});
+bind('load-fields', 'click', async () => {
+    const model = format().model;
+    if (!model) throw new Error('Choose a note type first.');
+    const names = await anki('modelFieldNames', { modelName: model });
+    modelFields.set(model, names);
+    format().fields = reconcileFields(format().fields, names).fields;
+    renderFields();
+    markDirty();
+});
+bind('import', 'change', async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+        if (file.size > 20 * 1024 * 1024) throw new Error('Settings file is too large (maximum 20 MB).');
+        const imported = settingsFromExport(JSON.parse(await file.text()));
+        options = await util.update(imported);
+        modelFields = new Map();
+        connectionVerified = false;
+        importPending = true;
+        render();
+        markDirty();
+        await dictionaries();
+        status(
+            'Settings imported for review. Your deck, custom sentence fields, audio sources and templates are preserved. Save changes to apply. Dictionary ZIPs must be imported separately.'
+        );
+    } finally {
+        event.target.value = '';
+    }
+});
+bind('save', 'click', async () => {
+    $('save').disabled = true;
+    try {
+        if (profile().anki.enable && !profile().anki.cardFormats.some((f) => f.deck && f.model)) {
+            throw new Error('Choose a deck and note type for at least one card format before enabling Anki cards.');
+        }
+        // Check every configured term format, including custom fields retained on import.
+        for (const f of profile().anki.cardFormats) {
+            if (!profile().anki.enable || !f.deck || !f.model) continue;
+            if (!modelFields.has(f.model)) {
+                try {
+                    modelFields.set(f.model, await anki('modelFieldNames', { modelName: f.model }));
+                } catch (error) {
+                    if (connectionVerified) throw error;
+                    /* Offline setup is supported; connection status remains explicit. */
+                }
+            }
+            const names = modelFields.get(f.model);
+            if (names && Object.keys(f.fields).some((name) => !names.includes(name))) {
+                warnFields();
+                throw new Error(
+                    `“${f.name}” has fields missing from the Anki note type. Choose the matching note type or fix the fields in Advanced dictionary settings.`
+                );
+            }
+        }
+        await api('setAllSettings', { value: options, source: 'better-asb-setup' });
+        dirty = false;
+        importPending = false;
+        $('dirty').textContent = 'Saved locally';
+        $('dirty').classList.remove('unsaved');
+        status(
+            'Saved. Reload an open video page, hold your scan key over a subtitle word, then click + in the popup to add it to Anki.'
+        );
+        if (profile().anki.enable && !connectionVerified) {
+            status('Saved locally. Anki has not been verified: open Anki and use Test connection before adding cards.');
+        }
+    } finally {
+        $('save').disabled = false;
+    }
+});
+bind('export', 'click', () => {
+    const url = URL.createObjectURL(
+        new Blob([JSON.stringify({ version: 0, options }, null, 2)], { type: 'application/json' })
+    );
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'better-asb-yomitan-settings.json';
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+let demoRunning = false;
+async function demo(event) {
+    const held =
+        $('modifier').value === 'ctrl' ? event.ctrlKey : $('modifier').value === 'alt' ? event.altKey : event.shiftKey;
+    if (!held || demoRunning) return;
+    demoRunning = true;
+    try {
+        if (dirty) {
+            status('Save your changes to test them in the dictionary popup.');
+            return;
+        }
+        // Search uses the same dictionary backend and real Anki buttons as subtitle popups.
+        await chrome.tabs.create({ url: chrome.runtime.getURL('/search.html?query=日本語') });
+    } finally {
+        setTimeout(() => {
+            demoRunning = false;
+        }, 1500);
+    }
+}
+bind('demo-word', 'pointerenter', demo);
+bind('demo-word', 'pointermove', demo);
+window.addEventListener('beforeunload', (event) => {
+    if (dirty) {
+        event.preventDefault();
+        event.returnValue = '';
+    }
+});
+try {
+    await util.prepare();
+    options = await api('optionsGetFull');
+    render();
+    await dictionaries();
+    $('save').disabled = false;
+    status('Dictionary engine ready. Import your Yomitan settings or configure a profile below.');
+} catch (error) {
+    status(error.message, true);
+}

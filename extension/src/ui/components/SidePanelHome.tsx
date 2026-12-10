@@ -70,6 +70,11 @@ const SidePanelHome = ({
                     <Button startIcon={<TutorialIcon />} onClick={onOpenUserGuide}>
                         {t('action.userGuide')}
                     </Button>
+                    <Button
+                        onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/mining-setup.html') })}
+                    >
+                        Dictionary & Anki setup
+                    </Button>
                 </ButtonGroup>
             </CenteredGridItem>
         </CenteredGridContainer>

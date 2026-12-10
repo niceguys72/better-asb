@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import project from '../project.json' with { type: 'json' };
 import { extensionReleaseInfo } from '../scripts/extension-release-info.ts';
+import { collectYomitanAssets, finishYomitanBundle, prepareYomitan } from './yomitan-integration';
 
 const commonAssets = [
     { srcDir: path.resolve(__dirname, '../common/locales'), destDir: 'asbplayer-locales' },
@@ -27,7 +28,7 @@ const addToPublicPathsType = (srcPath: string, destPath: string, paths: PublicPa
     }
 };
 
-const extName = project.names.short;
+const extName = 'better-asb';
 const releaseInfo = extensionReleaseInfo(project);
 const extTitle = (isDev: boolean) => {
     const devLabel = isDev ? ' (Dev)' : '';
@@ -73,6 +74,7 @@ export default defineConfig({
         sourcesTemplate: `${releaseInfo.sourcesTemplate}.zip`,
     },
     hooks: {
+        'build:before': prepareYomitan,
         'config:resolved': (wxt: Wxt) => {
             const artifactTemplate =
                 wxt.config.browser === 'firefox-android'
@@ -83,6 +85,7 @@ export default defineConfig({
             wxt.config.zip.artifactTemplate = `${artifactTemplate}.zip`;
         },
         'build:publicAssets': (wxt: Wxt, files: ResolvedPublicFile[]) => {
+            collectYomitanAssets(files);
             for (const { srcDir, destDir } of commonAssets) {
                 moveToPublicAssets(srcDir, destDir, files);
             }
@@ -94,6 +97,15 @@ export default defineConfig({
             paths.push('content-scripts/video.css');
         },
         'build:manifestGenerated': (wxt: Wxt, manifest: Browser.runtime.Manifest) => {
+            manifest.content_scripts ??= [];
+            manifest.content_scripts.push({
+                matches: ['http://*/*', 'https://*/*', 'file://*/*'],
+                all_frames: true,
+                match_about_blank: true,
+                ...(wxt.config.browser === 'chrome' ? { match_origin_as_fallback: true } : {}),
+                run_at: 'document_idle',
+                js: ['js/app/content-script-wrapper.js'],
+            });
             const isDev = wxt.config.mode === 'development';
             const title = extTitle(isDev);
             if (manifest.sidebar_action) {
@@ -102,6 +114,7 @@ export default defineConfig({
                 manifest.sidebar_action.default_title = title;
             }
         },
+        'build:done': finishYomitanBundle,
     },
     manifest: ({ browser, mode }) => {
         const { version } = project;
@@ -121,6 +134,10 @@ export default defineConfig({
                 '128': 'icon/icon128.png',
             },
             web_accessible_resources: [
+                {
+                    resources: ['popup.html', 'template-renderer.html', 'js/*', 'lib/resvg.wasm'],
+                    matches: ['<all_urls>'],
+                },
                 {
                     resources: [
                         'chunks/*',
@@ -230,7 +247,21 @@ export default defineConfig({
             };
         }
 
-        let permissions = ['tabs', 'storage', 'unlimitedStorage'];
+        manifest.sandbox = { pages: ['template-renderer.html'] };
+        manifest.content_security_policy = {
+            extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+            sandbox:
+                "sandbox allow-scripts; default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'unsafe-inline'",
+        };
+        manifest.optional_permissions = ['clipboardRead', 'nativeMessaging'];
+        let permissions = [
+            'tabs',
+            'storage',
+            'unlimitedStorage',
+            'clipboardWrite',
+            'declarativeNetRequest',
+            'scripting',
+        ];
 
         if (browser === 'chrome') {
             permissions = [...permissions, 'tabCapture', 'activeTab', 'contextMenus', 'sidePanel', 'offscreen'];

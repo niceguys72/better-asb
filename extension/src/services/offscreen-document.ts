@@ -8,14 +8,15 @@ export const ensureOffscreenAudioServiceDocument = async () => {
     const promise = documentPromise;
     try {
         await promise;
-    } catch (e) {
+    } finally {
         if (promise === documentPromise) {
             documentPromise = undefined;
         }
-
-        throw e;
     }
 };
+
+// The embedded dictionary engine uses the same promise to avoid two concurrent createDocument calls.
+Object.assign(globalThis, { __betterAsbEnsureOffscreen: ensureOffscreenAudioServiceDocument });
 
 const offscreenAudioServiceDocumentPromise = async () => {
     const contexts = await browser.runtime.getContexts({
@@ -25,8 +26,8 @@ const offscreenAudioServiceDocumentPromise = async () => {
     if (contexts.length === 0) {
         await browser.offscreen.createDocument({
             url: 'offscreen-audio-service.html',
-            reasons: [browser.offscreen.Reason.USER_MEDIA],
-            justification: 'Audio recording and encoding',
+            reasons: [browser.offscreen.Reason.USER_MEDIA, browser.offscreen.Reason.CLIPBOARD],
+            justification: 'Audio recording, dictionary lookup and clipboard access',
         });
     }
 };

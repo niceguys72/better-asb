@@ -306,6 +306,12 @@ const Popup = ({
                 </Stack>
 
                 <JimakuPopupSettings shortcut={commands?.['load-jimaku-subtitles']} />
+                <Box sx={{ px: 2, pb: 1 }}>
+                    <NavButton
+                        onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/mining-setup.html') })}
+                        label="Dictionary & Anki setup"
+                    />
+                </Box>
 
                 <Box
                     sx={{
