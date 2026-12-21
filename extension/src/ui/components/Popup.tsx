@@ -6,6 +6,10 @@ import type {
     PopupToExtensionCommand,
     ToggleVideoSelectMessage,
 } from '@project/common';
+import { betterAsbEnabled } from '@/services/better-asb-enabled';
+import Switch from '@mui/material/Switch';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Typography from '@mui/material/Typography';
 import SubtitlesIcon from '@mui/icons-material/Subtitles';
 import JimakuPopupSettings from '@/ui/components/JimakuPopupSettings';
 import type { AsbplayerSettings, Profile } from '@project/common/settings';
@@ -152,6 +156,28 @@ const Popup = ({
     ...profilesContext
 }: Props) => {
     const { t } = useTranslation();
+    const [enabled, setEnabled] = useState<boolean>();
+    const [saving, setSaving] = useState(false);
+    const [reloadNeeded, setReloadNeeded] = useState(false);
+    const [error, setError] = useState('');
+    useEffect(() => {
+        void betterAsbEnabled()
+            .then(setEnabled)
+            .catch(() => setError('Could not read better-asb status.'));
+    }, []);
+    const toggleEnabled = async (checked: boolean) => {
+        setSaving(true);
+        setError('');
+        try {
+            await browser.storage.local.set({ betterAsbEnabled: checked });
+            setEnabled(checked);
+            setReloadNeeded(true);
+        } catch {
+            setError('Could not save better-asb status.');
+        } finally {
+            setSaving(false);
+        }
+    };
     const { initialized: i18nInitialized } = useI18n({ language: settings.language });
     const anki = useMemo(() => new Anki(settings, new ExtensionFetcher()), [settings]);
     const { supportedLanguages } = useSupportedLanguages();
@@ -276,6 +302,22 @@ const Popup = ({
                             </Badge>
                         </SubViewButton>
                     </ToggleButtonGroup>
+                    <FormControlLabel
+                        sx={{ m: 0 }}
+                        control={
+                            <Switch
+                                size="small"
+                                disabled={enabled === undefined || saving}
+                                checked={enabled === true}
+                                onChange={(event) => void toggleEnabled(event.target.checked)}
+                            />
+                        }
+                        label={
+                            <Typography variant="body2">
+                                better-asb {enabled === undefined ? '' : enabled ? 'On' : 'Off'}
+                            </Typography>
+                        }
+                    />
                     <ButtonGroup
                         size="small"
                         variant="text"
@@ -286,7 +328,7 @@ const Popup = ({
                         <NavButton
                             startIcon={<SubtitlesIcon />}
                             onClick={handleLoadJimakuSubtitles}
-                            disabled={currentTabId === undefined}
+                            disabled={!enabled || currentTabId === undefined}
                             label="Load subtitles from Jimaku"
                         />
                         <NavButton startIcon={<LaunchIcon />} onClick={onOpenApp} label={t('action.openApp')} />
@@ -305,17 +347,62 @@ const Popup = ({
                     </ButtonGroup>
                 </Stack>
 
-                <JimakuPopupSettings shortcut={commands?.['load-jimaku-subtitles']} />
-                <Box sx={{ px: 2, pb: 1 }}>
-                    <NavButton
+                {error && (
+                    <Typography role="alert" color="error">
+                        {error}
+                    </Typography>
+                )}
+                {(reloadNeeded || enabled === false) && (
+                    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Typography variant="body2" role="status">
+                            Reload open tabs to apply this change.
+                        </Typography>
+                        <Button
+                            size="small"
+                            disabled={currentTabId === undefined}
+                            onClick={() => void browser.tabs.reload()}
+                        >
+                            Reload this tab
+                        </Button>
+                    </Stack>
+                )}
+                <JimakuPopupSettings />
+                <Stack spacing={0.5}>
+                    <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between' }}>
+                        {[
+                            ['load-jimaku-subtitles', 'Load / cycle Jimaku subtitles'],
+                            ['toggle-video-select', 'Open subtitle picker'],
+                        ].map(([command, label]) => (
+                            <Button
+                                key={command}
+                                size="small"
+                                color="inherit"
+                                onClick={onOpenExtensionShortcuts}
+                                title="Edit keyboard shortcuts"
+                                sx={{ textTransform: 'none', gap: 1, fontWeight: 400 }}
+                            >
+                                <Box
+                                    component="kbd"
+                                    sx={{ bgcolor: 'action.selected', borderRadius: 1, px: 0.75, whiteSpace: 'nowrap' }}
+                                >
+                                    {commands?.[command] || 'Unassigned'}
+                                </Box>
+                                {label}
+                            </Button>
+                        ))}
+                    </Stack>
+                    <Button
+                        size="small"
+                        sx={{ alignSelf: 'flex-start' }}
                         onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/mining-setup.html') })}
-                        label="Dictionary & Anki setup"
-                    />
-                </Box>
+                    >
+                        Dictionary & Anki setup
+                    </Button>
+                </Stack>
 
                 <Box
                     sx={{
-                        height: isMobile ? 'auto' : 390,
+                        height: isMobile ? 'auto' : reloadNeeded || enabled === false ? 310 : 350,
                     }}
                 >
                     {subView === 'settings' && (

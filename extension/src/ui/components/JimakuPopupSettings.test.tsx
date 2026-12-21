@@ -37,7 +37,7 @@ const render = async () => {
     const container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
-    await act(async () => root!.render(<JimakuPopupSettings shortcut="Alt+Shift+J" />));
+    await act(async () => root!.render(<JimakuPopupSettings />));
     await act(async () => {});
 };
 
@@ -65,7 +65,7 @@ it('asks for the key, keeps the field open while typing, and saves it', async ()
     expect(stored.config.jimakuApiKey).toBe('abc123');
 
     await act(async () => button('Done').click());
-    expect(document.body.textContent).toContain('Jimaku connected · Alt+Shift+J loads subtitles');
+    expect(document.body.textContent).toContain('Jimaku connected');
 });
 
 it('shows a connected line with the auto-load switch when a key is saved', async () => {

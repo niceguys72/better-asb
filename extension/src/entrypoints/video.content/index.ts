@@ -1,3 +1,4 @@
+import { betterAsbEnabled } from '@/services/better-asb-enabled';
 import project from '@project/common/project';
 import { asbError, asbInfo, asbTrace } from '@project/common/util/log';
 import Binding from '@/services/binding';
@@ -38,7 +39,8 @@ export default defineContentScript({
     allFrames: true,
     runAt: 'document_idle',
 
-    main() {
+    async main() {
+        if (!(await betterAsbEnabled())) return;
         configureExtensionLogProvider();
         const rootsWithVideoStyles = new WeakSet<ShadowRoot>();
 

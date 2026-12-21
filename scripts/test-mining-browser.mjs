@@ -251,6 +251,33 @@ try {
     );
     assert.equal(offscreenContexts.length, 1);
     assert.match(offscreenContexts[0].documentUrl, /offscreen-audio-service\.html$/);
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${id}/popup-ui.html`);
+    await panel.getByText('better-asb On').waitFor({ timeout: 10000 });
+    if (process.env.PANEL_SCREENSHOT) {
+        await panel.locator('#root > :first-child').screenshot({ path: process.env.PANEL_SCREENSHOT });
+    }
+    const shortcuts = await panel.evaluate(async () => {
+        const commands = await chrome.commands.getAll();
+        return ['load-jimaku-subtitles', 'toggle-video-select'].map(
+            (name) => commands.find((command) => command.name === name)?.shortcut || 'Unassigned'
+        );
+    });
+    assert.deepEqual(await panel.locator('kbd').allTextContents(), shortcuts);
+    await panel.getByText('better-asb On').click();
+    await panel.getByText('better-asb Off').waitFor();
+    await panel.reload();
+    await panel.getByText('better-asb Off').waitFor();
+    const paused = await context.newPage();
+    await paused.goto(origin);
+    await paused.keyboard.down('Shift');
+    await paused.locator('#word').hover({ position: { x: 3, y: 20 } });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    assert.ok(!paused.frames().some((frame) => frame.url().startsWith(`chrome-extension://${id}/popup.html`)));
+    await paused.close();
+    await panel.getByText('better-asb Off').click();
+    await panel.getByText('better-asb On').waitFor();
+    await panel.close();
     const video = await context.newPage();
     await video.goto(origin);
     await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -329,7 +356,7 @@ try {
     });
     assert.equal(savedTags.includes('unsaved-onboarding-draft'), false);
     console.log(
-        'PASS: first-install walkthrough, skip/finish, Jimaku settings preservation, dictionary/Anki guidance, settings import, Shift-hover lookup, and rendered Anki note.'
+        'PASS: popup shortcuts and on/off switch, first-install walkthrough, skip/finish, Jimaku settings preservation, dictionary/Anki guidance, settings import, Shift-hover lookup, and rendered Anki note.'
     );
     if (process.env.MINING_SCREENSHOT) await video.screenshot({ path: process.env.MINING_SCREENSHOT });
 } finally {

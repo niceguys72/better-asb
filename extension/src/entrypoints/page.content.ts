@@ -1,3 +1,4 @@
+import { betterAsbEnabled } from '@/services/better-asb-enabled';
 import project from '@project/common/project';
 import { asbError } from '@project/common/util/log';
 import { currentPageDelegate } from '@/services/pages';
@@ -16,7 +17,8 @@ export default defineContentScript({
     allFrames: true,
     runAt: 'document_start',
 
-    main() {
+    async main() {
+        if (!(await betterAsbEnabled())) return;
         configureExtensionLogProvider();
         void currentPageDelegate()
             .then((pageDelegate) => pageDelegate.loadScripts())

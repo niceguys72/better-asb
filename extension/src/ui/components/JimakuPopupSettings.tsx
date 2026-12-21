@@ -18,13 +18,8 @@ import { asbError } from '@project/common/util/log';
 
 const globalStateProvider = new ExtensionGlobalStateProvider();
 
-interface Props {
-    // Current shortcut for loading Jimaku subtitles, if one is set
-    shortcut?: string;
-}
-
 /** Jimaku API key and automatic-loading switch, shown at the top of the extension popup. */
-export default function JimakuPopupSettings({ shortcut }: Props) {
+export default function JimakuPopupSettings() {
     const [config, setConfig] = useState<OnlineSubtitleSourceConfig>();
     const [editingKey, setEditingKey] = useState(false);
     const [showKey, setShowKey] = useState(false);
@@ -65,7 +60,6 @@ export default function JimakuPopupSettings({ shortcut }: Props) {
                     <CheckCircleIcon color="success" fontSize="small" />
                     <Typography variant="body2" sx={{ flexGrow: 1 }}>
                         Jimaku connected
-                        {shortcut ? ` · ${shortcut} loads subtitles` : ''}
                     </Typography>
                     <FormControlLabel
                         sx={{ mr: 0 }}

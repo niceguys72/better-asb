@@ -45,6 +45,11 @@ export function finishYomitanBundle(wxt: Wxt) {
         if (!source.includes(from)) throw new Error(`Yomitan compatibility patch no longer matches: ${file}`);
         fs.writeFileSync(target, source.replace(from, to));
     };
+    patch(
+        'js/app/content-script-wrapper.js',
+        'const src = chrome.runtime.getURL',
+        "if ((await chrome.storage.local.get('betterAsbEnabled')).betterAsbEnabled === false) return; const src = chrome.runtime.getURL"
+    );
     // Both engines share one Chrome offscreen document, including recording + clipboard reasons.
     patch('js/background/offscreen-proxy.js', "url: 'offscreen.html'", "url: 'offscreen-audio-service.html'");
     patch('js/background/offscreen-proxy.js', "getURL('offscreen.html')", "getURL('offscreen-audio-service.html')");

@@ -92,6 +92,8 @@ The setup connection test reads decks and note types. Card creation happens when
 | Add a word to Anki | Click **+** in the dictionary popup while Anki is open. |
 | Load subtitles when nothing loaded | Press **Alt+Shift+J**, or use the popup or side panel button. |
 | Swap to a different subtitle file | Press **Alt+Shift+J** again on the same episode. Each press loads the next file. |
+| Turn better-asb off or on | Use the **better-asb** switch in the popup, then reload open tabs. Your settings stay saved. |
+| Check or change shortcuts | Click either shortcut in the popup to open the browser shortcut settings. |
 | Turn automatic loading off | Click the extension icon and switch off **Auto-load**. |
 | Change your API key | Click the extension icon and click **Change key**. |
 | Change the destination deck or card layout | Open **Dictionary & Anki setup**, choose your settings, and save. |

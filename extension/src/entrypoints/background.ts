@@ -1,3 +1,4 @@
+import { betterAsbEnabled } from '@/services/better-asb-enabled';
 import { asbError, configureLogProvider, LogProvider } from '@project/common/util/log';
 import { SessionLogStorage } from '@/services/session-log-storage';
 import { handleLogMessage } from '@/services/log-message-handler';
@@ -318,7 +319,8 @@ export default defineBackground(() => {
         }
     });
 
-    browser.commands?.onCommand.addListener((command) => {
+    browser.commands?.onCommand.addListener(async (command) => {
+        if (!(await betterAsbEnabled())) return;
         browser.tabs.query({ active: true, currentWindow: true }, (tabs) => {
             const validAsbplayer = (asbplayer: Asbplayer) => {
                 if (asbplayer.sidePanel) {

@@ -1,3 +1,4 @@
+import { betterAsbEnabled } from '@/services/better-asb-enabled';
 import project from '@project/common/project';
 import { asbError } from '@project/common/util/log';
 import type {
@@ -47,7 +48,8 @@ export default defineContentScript({
     allFrames: true,
     runAt: 'document_start',
 
-    main() {
+    async main() {
+        if (!(await betterAsbEnabled())) return;
         configureExtensionLogProvider();
 
         const sendMessageToPlayer = (message: any) => {
