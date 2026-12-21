@@ -15,10 +15,11 @@
 
 **better-asb** combines automatic Japanese subtitles from [Jimaku](https://jimaku.cc), built-in [Yomitan](https://github.com/yomidevs/yomitan) word lookup, and Anki vocabulary cards in a fork of [asbplayer](https://github.com/asbplayer/asbplayer). Set it up once, open an episode, and hold **Shift** over a subtitle word to see its definition. Use the popup's **+** button to save it to your selected Anki deck.
 
-**[Download better-asb v2 for Chrome](https://github.com/niceguys72/better-asb/releases/download/better-asb-v2/better-asb-chrome.zip)** · [Release notes](https://github.com/niceguys72/better-asb/releases/tag/better-asb-v2)
+**[Download better-asb v3 for Chrome](https://github.com/niceguys72/better-asb/releases/download/better-asb-v3/better-asb-chrome.zip)** · [Release notes](https://github.com/niceguys72/better-asb/releases/tag/better-asb-v3)
 
 ## What's different from asbplayer
 
+- **Popup controls.** Click either shortcut reminder to change its keys. Use the **better-asb** switch to pause or resume page features, then reload open tabs. Your settings stay saved.
 - **Automatic loading.** When an episode starts, better-asb works out the show, season and episode from the page, finds the matching subtitle file on Jimaku and loads it. A short "Jimaku: <file name>" message appears on the video.
 - **It remembers your choices.** The first time you pick a show and a subtitle file, better-asb remembers both. Later episodes use the same Jimaku entry and the same release (for example, the same subtitle group's files) without searching.
 - **One shortcut, no windows.** If nothing loaded by itself, press **Alt+Shift+J** (or use the **Load subtitles from Jimaku** button in the extension popup, or **Load from Jimaku** in the side panel). It loads the best match it can find without opening any window, and a message on the video says what happened.
@@ -156,7 +157,7 @@ pnpm --filter @project/extension run build
 
 Existing checkouts can run `git submodule update --init --recursive`. Builds initialize the pinned Yomitan submodule when needed and prepare its browser libraries using its lockfile and the extension's Vite bundler. This needs network access on the first build; dictionary lookup itself runs locally. See [the integration notes](docs/better-asb-yomitan.md) for architecture, licensing and browser checks.
 
-The built extension is in `extension/.output/chrome-mv3`; load that folder with **Load unpacked**. For Firefox, run `pnpm --filter @project/extension run build:firefox` instead and load `extension/.output/firefox-mv2` from `about:debugging#/runtime/this-firefox` with **Load Temporary Add-on**. Chrome is the tested v2 release target. The combined Firefox integration requires separate browser validation.
+The built extension is in `extension/.output/chrome-mv3`; load that folder with **Load unpacked**. For Firefox, run `pnpm --filter @project/extension run build:firefox` instead and load `extension/.output/firefox-mv2` from `about:debugging#/runtime/this-firefox` with **Load Temporary Add-on**. Chrome is the tested v3 release target. The combined Firefox integration requires separate browser validation.
 
 ---
 
